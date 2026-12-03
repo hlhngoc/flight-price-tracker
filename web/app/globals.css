@@ -805,6 +805,127 @@ select {
   }
 }
 
+/* Price history chart (PriceHistoryChart.tsx) */
+
+.price-history {
+  max-width: 420px;
+  margin: 16px auto 0;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.price-history-placeholder {
+  text-align: center;
+}
+
+.price-history-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.price-history-title {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+
+.price-history-delta {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-history-stats {
+  font-variant-numeric: tabular-nums;
+  margin: 2px 0 6px;
+}
+
+.price-history-stats strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.price-history-plot {
+  position: relative;
+}
+
+.price-history-plot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.ph-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.ph-axis {
+  fill: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ph-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.ph-dot {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+
+.ph-dot-min {
+  fill: var(--bg);
+  stroke: var(--accent);
+}
+
+.ph-crosshair {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.ph-hit {
+  fill: transparent;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.ph-tooltip {
+  position: absolute;
+  top: -6px;
+  pointer-events: none;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 8px;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  z-index: 2;
+}
+
+.ph-tooltip-price {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.ph-tooltip-meta {
+  font-size: 11px;
+  color: var(--muted);
+}
+
 /* Modal (Add/Edit) + Toast */
 
 .modal-card-wide {

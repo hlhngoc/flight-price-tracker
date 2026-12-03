@@ -2,6 +2,7 @@ import { formatDmy } from "@/lib/dateFormat";
 import type { RouteInfo } from "@/lib/dashboardView";
 import FlightLegCard from "./FlightLegCard";
 import PriceComparisonBlock from "./PriceComparisonBlock";
+import PriceHistoryChart from "./PriceHistoryChart";
 
 const STATUS_LABEL_VI: Record<string, string> = {
   tracking: "Đang theo dõi",
@@ -50,6 +51,7 @@ export default function RouteDetailBlock({ routeInfo, showDateHeader }: { routeI
 
       <div className="price-comparison-spacer" />
       <PriceComparisonBlock prices={prices} trend={trend.trend} isRoundTrip={isRoundTrip} />
+      {prices.length > 0 && <PriceHistoryChart routeId={route.id} />}
     </div>
   );
 }

@@ -318,3 +318,34 @@ export async function getPriceSummaryForRoute(routeId: string): Promise<{
     current === null || previous === null || current === previous ? null : current < previous ? "down" : "up";
   return { prices, trend: { current, previous, trend } };
 }
+
+// Price-history chart: cheapest price per check, oldest -> newest. A check
+// writes 1-2 rows sharing one checked_at (see getPriceTrendForRoute), so we
+// over-fetch rows and collapse by checked_at. Uses the existing
+// route_id + checked_at desc index. Two checks/day x up to 2 rows -> 240
+// rows covers roughly the last 60 days.
+export interface PriceHistoryPoint {
+  checked_at: string;
+  price: number;
+  airline: string | null;
+}
+
+export async function getPriceHistoryForRoute(routeId: string, rowLimit = 240): Promise<PriceHistoryPoint[]> {
+  const snap = await firestoreDb()
+    .collection(PRICE_HISTORY)
+    .where("route_id", "==", routeId)
+    .orderBy("checked_at", "desc")
+    .limit(rowLimit)
+    .get();
+  const cheapestByCheckedAt = new Map<string, PriceHistoryPoint>();
+  for (const doc of snap.docs) {
+    const d = doc.data() as Omit<PriceRecord, "id">;
+    const existing = cheapestByCheckedAt.get(d.checked_at);
+    if (!existing || d.price < existing.price) {
+      cheapestByCheckedAt.set(d.checked_at, { checked_at: d.checked_at, price: d.price, airline: d.airline ?? null });
+    }
+  }
+  return [...cheapestByCheckedAt.values()].sort(
+    (a, b) => new Date(a.checked_at).getTime() - new Date(b.checked_at).getTime()
+  );
+}
