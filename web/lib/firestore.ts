@@ -231,6 +231,34 @@ export async function deleteRoute(routeId: string): Promise<void> {
   await batch.commit();
 }
 
+// Marks a route booked and deletes the given other candidates for that trip.
+// The status change and route deletions commit together; price_history (which
+// can exceed one batch) follows in chunks, and a failure there only leaves
+// unreachable rows behind. Events left without any route are deleted too.
+export async function bookRoute(routeId: string, others: RouteDoc[]): Promise<void> {
+  const db = firestoreDb();
+  const priceSnaps = await Promise.all(
+    others.map((r) => db.collection(PRICE_HISTORY).where("route_id", "==", r.id).get())
+  );
+  const batch = db.batch();
+  batch.update(db.collection(ROUTES).doc(routeId), { status: "booked" satisfies RouteStatus });
+  for (const r of others) batch.delete(db.collection(ROUTES).doc(r.id));
+  await batch.commit();
+
+  const priceDocs = priceSnaps.flatMap((s) => s.docs);
+  for (let i = 0; i < priceDocs.length; i += 400) {
+    const chunk = db.batch();
+    for (const doc of priceDocs.slice(i, i + 400)) chunk.delete(doc.ref);
+    await chunk.commit();
+  }
+
+  const eventIds = new Set(others.flatMap((r) => (r.event_id ? [r.event_id] : [])));
+  for (const eventId of eventIds) {
+    const left = await db.collection(ROUTES).where("event_id", "==", eventId).limit(1).get();
+    if (left.empty) await db.collection(EVENTS).doc(eventId).delete();
+  }
+}
+
 // --------------------------------------------------------- price_history --
 
 // Each check writes up to 2 price_history rows (one per distinct cheapest

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getPriceSummaryForRoute, listEvents, listRoutes } from "@/lib/firestore";
-import { buildEventRow, buildManualRow, effectiveSortDate, type RouteInfo, type SelectedDetail } from "@/lib/dashboardView";
+import { buildEventRow, buildManualRow, effectiveSortDate, isFinished, type RouteInfo, type SelectedDetail } from "@/lib/dashboardView";
+import { vnToday } from "@/lib/dateFormat";
 import type { RouteDoc } from "@/lib/types";
 import type { MasterListSection } from "./components/MasterList";
 import Dashboard from "./components/Dashboard";
@@ -11,7 +12,14 @@ export const dynamic = "force-dynamic";
 // detail is precomputed here, so tapping a row is a local state change via
 // history.pushState instead of a full server re-render + Firestore fan-out.
 export default async function DashboardPage() {
-  const [routes, events] = await Promise.all([listRoutes(), listEvents()]);
+  const [allRoutes, allEvents] = await Promise.all([listRoutes(), listEvents()]);
+  const today = vnToday();
+  const routes = allRoutes.filter((r) => !isFinished(r, today));
+  // An event whose routes are all finished is done too. One that never got
+  // any (AI pending/failed) stays visible, since it still needs attention.
+  const hadRoutes = new Set(allRoutes.map((r) => r.event_id));
+  const hasRoutes = new Set(routes.map((r) => r.event_id));
+  const events = allEvents.filter((e) => hasRoutes.has(e.id) || !hadRoutes.has(e.id));
 
   const routeInfoEntries = await Promise.all(
     routes.map(async (r) => {

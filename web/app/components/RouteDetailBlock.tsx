@@ -1,6 +1,7 @@
 import { formatDmy } from "@/lib/dateFormat";
 import type { RouteInfo } from "@/lib/dashboardView";
 import FlightLegCard from "./FlightLegCard";
+import MarkBookedButton from "./MarkBookedButton";
 import PriceComparisonBlock from "./PriceComparisonBlock";
 import PriceHistoryChart from "./PriceHistoryChart";
 
@@ -51,6 +52,9 @@ export default function RouteDetailBlock({ routeInfo, showDateHeader }: { routeI
 
       <div className="price-comparison-spacer" />
       <PriceComparisonBlock prices={prices} trend={trend.trend} isRoundTrip={isRoundTrip} />
+      <div className="mark-booked">
+        <MarkBookedButton route={route} />
+      </div>
       {prices.length > 0 && <PriceHistoryChart routeId={route.id} />}
     </div>
   );

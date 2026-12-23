@@ -178,6 +178,23 @@ button:active {
   cursor: pointer;
 }
 
+.booked-alternatives {
+  max-height: 45vh;
+  overflow-y: auto;
+}
+
+/* Beats the later generic form label rule, which stacks the checkbox */
+.modal-options.booked-alternatives label {
+  flex-direction: row;
+  align-items: center;
+}
+
+.mark-booked {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
 .modal-actions {
   display: flex;
   justify-content: flex-end;

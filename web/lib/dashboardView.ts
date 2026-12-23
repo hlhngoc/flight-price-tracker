@@ -54,6 +54,35 @@ export function effectiveSortDate(route: RouteDoc): string {
   return d.toISOString().slice(0, 10);
 }
 
+// How far apart two flight dates can be and still count as candidates for the
+// same trip. Wide enough for a +/-4 day batch, narrow enough not to mix a
+// January trip with a March one.
+const SAME_TRIP_DAYS = 14;
+
+// Other tracked routes that become pointless once `route` is booked: flying
+// from the same airport, or to the same airport, around the same date. Booking
+// HAN→VCA thus covers HAN→SGN and other days, but never the return SGN→HAN.
+export function tripAlternatives(route: RouteDoc, all: RouteDoc[]): RouteDoc[] {
+  const day = Date.parse(effectiveSortDate(route));
+  return all
+    .filter(
+      (r) =>
+        r.id !== route.id &&
+        r.status === "tracking" &&
+        (r.origin === route.origin || r.destination === route.destination) &&
+        Math.abs(Date.parse(effectiveSortDate(r)) - day) <= SAME_TRIP_DAYS * 86_400_000
+    )
+    .sort((a, b) => effectiveSortDate(a).localeCompare(effectiveSortDate(b)));
+}
+
+// Finished routes drop off the dashboard on their own; the docs and their
+// price history stay in Firestore. A booked round trip stays until its return.
+export function isFinished(route: RouteDoc, todayVn: string): boolean {
+  if (route.status === "expired") return true;
+  const lastDay = route.status === "booked" ? (route.return_date ?? route.flight_date) : route.flight_date;
+  return !!lastDay && lastDay < todayVn;
+}
+
 export function flightDateLabel(route: { flight_date: string | null; target_date_offset_days: number }): string {
   return route.flight_date ? formatDmy(route.flight_date) : `hôm nay+${route.target_date_offset_days}d`;
 }
@@ -77,7 +106,7 @@ export function buildManualRow(routeInfo: RouteInfo): MasterListRow {
     // Manual routes have no separate "name" field — using origin→destination
     // here would just duplicate the .master-item-codes line below it, so
     // show the flight date instead (new, non-redundant info).
-    title: `Bay ${flightDateLabel(route)}`,
+    title: `${route.status === "booked" ? "Đã đặt · " : ""}Bay ${flightDateLabel(route)}`,
     originCode: route.origin,
     destinationCode: route.destination,
     bestPrice: prices[0]?.price ?? null,

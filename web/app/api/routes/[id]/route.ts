@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveAirportCode } from "@/lib/airports";
 import {
+  bookRoute,
   deleteEventAndRoutes,
   deleteRoute,
   findMatchingRoute,
   getRoute,
+  listRoutes,
   setRouteStatus,
   updateRoute,
 } from "@/lib/firestore";
+import { tripAlternatives } from "@/lib/dashboardView";
 import { isValidTimeWindow } from "@/lib/timeWindows";
 import type { RouteStatus } from "@/lib/types";
 
@@ -17,6 +20,7 @@ const VALID_STATUSES: RouteStatus[] = ["tracking", "booked", "expired"];
 
 interface RoutePatchBody {
   status?: string;
+  delete_route_ids?: string[]; // only with status "booked" — other candidates for the same trip to drop
   origin?: string;
   destination?: string;
   flight_date?: string | null;
@@ -43,7 +47,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!VALID_STATUSES.includes(body.status as RouteStatus)) {
       return NextResponse.json({ error: "Invalid status" }, { status: 400 });
     }
-    await setRouteStatus(id, body.status as RouteStatus);
+    if (body.delete_route_ids !== undefined) {
+      if (body.status !== "booked" || !Array.isArray(body.delete_route_ids)) {
+        return NextResponse.json({ error: "delete_route_ids chỉ dùng khi đánh dấu đã đặt vé." }, { status: 400 });
+      }
+      // Re-derived here rather than trusting the ids, so this can only ever
+      // delete routes the confirmation dialog would have listed. Ids already
+      // gone are ignored.
+      const requested = new Set(body.delete_route_ids);
+      const others = tripAlternatives(route, await listRoutes()).filter((r) => requested.has(r.id));
+      await bookRoute(id, others);
+    } else {
+      await setRouteStatus(id, body.status as RouteStatus);
+    }
   }
 
   const hasStructuralFieldEdit =

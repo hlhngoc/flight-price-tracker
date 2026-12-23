@@ -33,6 +33,12 @@ export function formatVnDateTime(utcIso: string | null | undefined): string {
   return `${datePart} ${timePart}`;
 }
 
+// Today's date in Vietnam as "YYYY-MM-DD", comparable with flight_date. The
+// server runs in UTC, which is still "yesterday" until 07:00 VN time.
+export function vnToday(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
+}
+
 // Inverse of the "${datetime}:00+07:00" conversion in POST/PATCH
 // /api/events — produces a "YYYY-MM-DDTHH:MM" string suitable for
 // prefilling a <input type="datetime-local">, from a UTC-aware ISO string

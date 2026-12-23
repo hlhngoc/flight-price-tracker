@@ -3,11 +3,14 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { SelectedDetail } from "@/lib/dashboardView";
+import type { RouteDoc } from "@/lib/types";
 import AppShell from "./AppShell";
 import MasterList, { type MasterListSection } from "./MasterList";
 import DetailPanel from "./DetailPanel";
 
 interface DashboardContextValue {
+  // Every route on the dashboard, event-linked ones included.
+  routes: RouteDoc[];
   select: (id: string) => void;
   clearSelection: () => void;
   // Optimistic delete: hide rows immediately, before the DELETE request and
@@ -117,7 +120,17 @@ export default function Dashboard({
     }
   }, [validExplicit]);
 
-  const ctx = useMemo(() => ({ select, clearSelection, hide, unhide }), [select, clearSelection, hide, unhide]);
+  const routes = useMemo(
+    () =>
+      Object.values(details).flatMap((d) =>
+        d === null ? [] : d.kind === "manual" ? [d.routeInfo.route] : d.routeInfos.map((ri) => ri.route)
+      ),
+    [details]
+  );
+  const ctx = useMemo(
+    () => ({ routes, select, clearSelection, hide, unhide }),
+    [routes, select, clearSelection, hide, unhide]
+  );
 
   return (
     <DashboardContext.Provider value={ctx}>
