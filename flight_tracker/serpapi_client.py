@@ -115,10 +115,6 @@ class FlightOption:
     # combined round-trip price for that specific outbound option. Always
     # None for one-way (type=2) results.
     departure_token: Optional[str] = None
-    # IATA codes, set by SerpApi only — tells apart the routes covered by one
-    # multi-airport search (see flight_provider.group_routes).
-    origin: Optional[str] = None
-    destination: Optional[str] = None
 
 
 def _parse_flights(payload: dict) -> list[FlightOption]:
@@ -142,8 +138,6 @@ def _parse_flights(payload: dict) -> list[FlightOption]:
                     arrival_time=last_leg.get("arrival_airport", {}).get("time", ""),
                     duration_minutes=entry.get("total_duration"),
                     departure_token=entry.get("departure_token"),
-                    origin=first_leg.get("departure_airport", {}).get("id"),
-                    destination=last_leg.get("arrival_airport", {}).get("id"),
                 )
             )
     return options
@@ -157,9 +151,6 @@ def search_flights(origin: str, destination: str, flight_date: date,
     final combined price and its `departure_token` must be passed to
     fetch_return_leg to resolve the actual return leg + final price (see
     that function's docstring).
-
-    origin/destination may each be several comma-separated IATA codes, which
-    still costs a single search.
 
     Returns an empty list if SerpApi has nothing for that date (rather than
     raising) so callers can decide whether to skip vs. hard-fail.
@@ -176,9 +167,6 @@ def search_flights(origin: str, destination: str, flight_date: date,
     }
     if return_date:
         params["return_date"] = return_date.isoformat()
-    if "," in origin or "," in destination:
-        # Several routes share this result list, so ask for the full one.
-        params["show_hidden"] = "true"
     return _parse_flights(_request(params, f"{origin}->{destination} on {flight_date}"))
 
 
