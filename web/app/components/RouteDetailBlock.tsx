@@ -51,7 +51,10 @@ export default function RouteDetailBlock({ routeInfo, showDateHeader }: { routeI
       )}
 
       <div className="price-comparison-spacer" />
-      <PriceComparisonBlock prices={prices} trend={trend.trend} isRoundTrip={isRoundTrip} />
+      {/* No price block for a ticket bought outside the tracker: nothing is pending */}
+      {(prices.length > 0 || route.status !== "booked") && (
+        <PriceComparisonBlock prices={prices} trend={trend.trend} isRoundTrip={isRoundTrip} />
+      )}
       {prices.length > 0 && <PriceHistoryChart routeId={route.id} />}
 
       {/* On phones this sticks to the bottom, so price + action stay in reach */}
@@ -61,7 +64,7 @@ export default function RouteDetailBlock({ routeInfo, showDateHeader }: { routeI
             {route.origin} → {route.destination}
             {route.flight_date && `, ${formatDmy(route.flight_date).slice(0, 5)}`}
           </span>
-          <strong>{outboundPrice ? formatPrice(outboundPrice.price) : "Chưa có giá"}</strong>
+          <strong>{outboundPrice ? formatPrice(outboundPrice.price) : route.status === "booked" ? "Đã đặt vé" : "Chưa có giá"}</strong>
         </span>
         <MarkBookedButton route={route} />
       </div>

@@ -490,6 +490,15 @@ input[type="radio"] {
   padding-bottom: 24px;
 }
 
+.master-list-tools {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.master-list-tools > button {
+  width: 100%;
+}
+
 .master-list-section-label {
   position: sticky;
   top: 0;
@@ -1273,6 +1282,9 @@ input[type="radio"] {
     display: none;
   }
 
+  .master-list-tools {
+    padding: 10px 16px;
+  }
   .master-list-section-label {
     padding: 10px 16px;
   }

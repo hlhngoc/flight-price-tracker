@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { MasterListRow } from "@/lib/dashboardView";
+import { BookOtherButton } from "./MarkBookedButton";
 import MasterListItem from "./MasterListItem";
 
 export interface MasterListSection {
@@ -29,6 +30,9 @@ export default function MasterList({
 
   return (
     <div className="master-list">
+      <div className="master-list-tools">
+        <BookOtherButton />
+      </div>
       {sections.map(
         (section) =>
           section.rows.length > 0 && (

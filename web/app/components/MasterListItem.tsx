@@ -89,7 +89,7 @@ export default function MasterListItem({ row, isSelected }: { row: MasterListRow
         )}
         <span className="master-item-main">
           <span className="master-item-title">
-            {row.kind === "event" ? row.title : (time ?? "Chưa có chuyến")}
+            {row.kind === "event" ? row.title : (time ?? (isBooked ? "Vé đã mua" : "Chưa có chuyến"))}
           </span>
           {row.kind === "event" ? (
             <span className="master-item-sub">
@@ -113,7 +113,8 @@ export default function MasterListItem({ row, isSelected }: { row: MasterListRow
           ) : statusLabel ? (
             <span className="status status-pending">{statusLabel}</span>
           ) : (
-            <span className="best-price muted">Chưa có giá</span>
+            // A booked ticket entered by hand never gets a price — not missing.
+            !isBooked && <span className="best-price muted">Chưa có giá</span>
           )}
           <TrendIcon trend={row.trend} />
         </span>

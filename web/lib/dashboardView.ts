@@ -49,7 +49,7 @@ export type SelectedDetail =
 // date they currently track as today+N — just for ordering rows, not
 // displayed anywhere, so no need for VN-timezone precision here. Ported
 // from the old app/page.tsx table's row-ordering logic.
-export function effectiveSortDate(route: RouteDoc): string {
+export function effectiveSortDate(route: Pick<RouteDoc, "flight_date" | "target_date_offset_days">): string {
   if (route.flight_date) return route.flight_date;
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + route.target_date_offset_days);
@@ -64,7 +64,10 @@ const SAME_TRIP_DAYS = 14;
 // Other tracked routes that become pointless once `route` is booked: flying
 // from the same airport, or to the same airport, around the same date. Booking
 // HAN→VCA thus covers HAN→SGN and other days, but never the return SGN→HAN.
-export function tripAlternatives(route: RouteDoc, all: RouteDoc[]): RouteDoc[] {
+export function tripAlternatives(
+  route: Pick<RouteDoc, "id" | "origin" | "destination" | "flight_date" | "target_date_offset_days">,
+  all: RouteDoc[]
+): RouteDoc[] {
   const day = Date.parse(effectiveSortDate(route));
   return all
     .filter(
