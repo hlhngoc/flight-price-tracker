@@ -2,19 +2,105 @@
 
 Docs: https://serpapi.com/google-flights-api
 """
+import math
 from dataclasses import dataclass
 from datetime import date
 from typing import Optional
 
 import requests
 
-from . import config, time_windows
+from . import config, time_windows, timeutils
 
 SERPAPI_URL = "https://serpapi.com/search"
+# Free endpoint — calling it doesn't count toward the monthly quota.
+SERPAPI_ACCOUNT_URL = "https://serpapi.com/account.json"
+
+# Quota pacing: each run may only spend its share of what's left until the
+# plan renews, so one bad week of fast-flights failures can't drain the whole
+# month. Unspent share rolls over automatically, since the budget is
+# recomputed from the live balance on every run.
+RUNS_PER_DAY = 2  # keep in sync with the schedule in price-check.yml
+MIN_RUN_BUDGET = 2  # enough for one full bundle verification (2 searches)
+DEFAULT_RUN_BUDGET = 4  # used only when the account endpoint is unreachable
+DEFAULT_DAYS_TO_RENEWAL = 30  # used only when the renewal date is missing
+
+# Searches this process may still make. None = not computed yet; computed
+# lazily so a run that never needs SerpApi never contacts it.
+_run_budget: Optional[int] = None
 
 
 class SerpApiError(RuntimeError):
     pass
+
+
+class SerpApiQuotaError(SerpApiError):
+    """No search was made: the monthly quota, the hourly limit or this run's
+    share of the quota is used up. Retrying within the same run is pointless.
+    """
+
+
+def _compute_run_budget() -> int:
+    try:
+        resp = requests.get(SERPAPI_ACCOUNT_URL, params={"api_key": config.serpapi_key()}, timeout=15)
+        account = resp.json() if resp.ok else {}
+        left = int(account["total_searches_left"])
+    except (requests.RequestException, ValueError, KeyError, TypeError):
+        print(f"[serpapi] could not read remaining quota, capping this run at {DEFAULT_RUN_BUDGET} searches")
+        return DEFAULT_RUN_BUDGET
+
+    try:
+        renewal = date.fromisoformat(str(account.get("plan_renewal_date"))[:10])
+        days_left = max((renewal - timeutils.vn_today()).days, 1)
+    except ValueError:
+        days_left = DEFAULT_DAYS_TO_RENEWAL
+    share = math.ceil(left / (days_left * RUNS_PER_DAY))
+    budget = min(left, max(share, MIN_RUN_BUDGET))
+    print(f"[serpapi] {left} searches left, ~{days_left}d to renewal -> up to {budget} for this run")
+    return budget
+
+
+def remaining_budget() -> int:
+    global _run_budget
+    if _run_budget is None:
+        _run_budget = _compute_run_budget()
+    return _run_budget
+
+
+def _request(params: dict, context: str) -> dict:
+    """Single entry point for every paid search: enforces the run budget,
+    stops all further calls after a 429, and keeps the api_key (part of the
+    URL in requests' own error messages) out of the logs.
+    """
+    global _run_budget
+    if remaining_budget() <= 0:
+        raise SerpApiQuotaError(f"SerpApi budget used up, skipped search for {context}")
+
+    try:
+        resp = requests.get(SERPAPI_URL, params={**params, "api_key": config.serpapi_key()}, timeout=30)
+    except requests.RequestException as exc:
+        raise SerpApiError(f"SerpApi request failed for {context}: {type(exc).__name__}") from None
+
+    try:
+        payload = resp.json()
+    except ValueError:
+        payload = {}
+    error = payload.get("error")
+
+    if resp.status_code == 429:
+        _run_budget = 0
+        raise SerpApiQuotaError(f"SerpApi quota/rate limit hit for {context}: {error or 'HTTP 429'}")
+    if not resp.ok:
+        raise SerpApiError(f"SerpApi HTTP {resp.status_code} for {context}: {error or 'no details'}")
+
+    # Only successful searches are billed, and empty ones count as successful.
+    status = (payload.get("search_metadata") or {}).get("status")
+    if status != "Error":
+        _run_budget = remaining_budget() - 1
+    if error:
+        if "returned any results" in error:
+            return {}
+        raise SerpApiError(f"SerpApi error for {context}: {error}")
+    return payload
 
 
 @dataclass
@@ -71,7 +157,6 @@ def search_flights(origin: str, destination: str, flight_date: date,
     """
     params = {
         "engine": "google_flights",
-        "api_key": config.serpapi_key(),
         "departure_id": origin,
         "arrival_id": destination,
         "outbound_date": flight_date.isoformat(),
@@ -82,15 +167,7 @@ def search_flights(origin: str, destination: str, flight_date: date,
     }
     if return_date:
         params["return_date"] = return_date.isoformat()
-    resp = requests.get(SERPAPI_URL, params=params, timeout=30)
-    resp.raise_for_status()
-    payload = resp.json()
-
-    error = payload.get("error")
-    if error:
-        raise SerpApiError(f"SerpApi error for {origin}->{destination} on {flight_date}: {error}")
-
-    return _parse_flights(payload)
+    return _parse_flights(_request(params, f"{origin}->{destination} on {flight_date}"))
 
 
 def fetch_return_leg(origin: str, destination: str, outbound_date: date, return_date: date,
@@ -107,7 +184,6 @@ def fetch_return_leg(origin: str, destination: str, outbound_date: date, return_
     """
     params = {
         "engine": "google_flights",
-        "api_key": config.serpapi_key(),
         "departure_id": origin,
         "arrival_id": destination,
         "outbound_date": outbound_date.isoformat(),
@@ -118,18 +194,8 @@ def fetch_return_leg(origin: str, destination: str, outbound_date: date, return_
         "hl": "vi",
         "gl": "vn",
     }
-    resp = requests.get(SERPAPI_URL, params=params, timeout=30)
-    resp.raise_for_status()
-    payload = resp.json()
-
-    error = payload.get("error")
-    if error:
-        raise SerpApiError(
-            f"SerpApi error resolving return leg for {origin}->{destination} "
-            f"({outbound_date} / {return_date}): {error}"
-        )
-
-    return _parse_flights(payload)
+    context = f"return leg of {origin}->{destination} ({outbound_date} / {return_date})"
+    return _parse_flights(_request(params, context))
 
 
 def _pick_distinct_airlines(options: list[FlightOption], max_results: int) -> list[FlightOption]:

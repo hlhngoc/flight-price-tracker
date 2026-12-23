@@ -49,6 +49,9 @@ export interface RouteDoc {
   // flight_tracker/route_tracking.py's BUNDLE_VERIFY_INTERVAL_DAYS). Absent
   // on one-way routes and on round-trip routes never yet checked.
   last_bundle_verified_at?: string | null;
+  // Written by the Python cron only — last time a bundle verification ran
+  // but found no fare, so it backs off instead of re-spending SerpApi quota.
+  last_bundle_attempt_at?: string | null;
 }
 
 export interface PriceRecord {

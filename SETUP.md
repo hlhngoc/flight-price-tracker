@@ -30,7 +30,7 @@ Two of the queries in `flight_tracker/db.py` (get_last_price, get_price_history_
 
 ## 4. SerpApi + Gemini keys
 
-- SerpApi (Google Flights data): sign up at [serpapi.com](https://serpapi.com/manage-api-key), free tier is ~100 searches/month.
+- SerpApi (Google Flights data): sign up at [serpapi.com](https://serpapi.com/manage-api-key), free tier is 250 searches/month. The cron job spreads what is left evenly until the renewal date (see `flight_tracker/serpapi_client.py`).
 - Gemini (AI reasoning layer): go to [aistudio.google.com/apikey](https://aistudio.google.com/apikey), sign in with a Google account, click **Create API key**. Free tier, no credit card required.
 
 ## 5. GitHub Actions (the cron job)

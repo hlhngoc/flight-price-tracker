@@ -5,12 +5,13 @@ architecture v2: decrease -> always email, increase -> always email, no AI
 call at this stage — event context comes from the ai_reasoning saved on the
 route when it was created.
 """
+import random
 import time
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
-from . import db, email_sender, flight_provider, pricing, serpapi_client, time_windows, timeutils
+from . import config, db, email_sender, flight_provider, pricing, serpapi_client, time_windows, timeutils
 
 # Google Flights (via whichever provider is active — see flight_provider.py)
 # sometimes returns a thinner result set — e.g.
@@ -19,10 +20,14 @@ from . import db, email_sender, flight_provider, pricing, serpapi_client, time_w
 # later. This is most visible right after a route is created and checked
 # immediately (the auto-trigger on add-event), since that's the one case
 # where we're guaranteed to be the *first ever* query for that route+date.
-# A short retry-with-delay smooths this over.
+# A short retry-with-delay smooths this over — but only for new routes or an
+# empty result. A single airline is normal on many routes once
+# config.excluded_airlines is applied, and retrying those on every check just
+# multiplies scrape traffic, which gets the runner blocked and pushes
+# searches onto paid SerpApi quota.
 RETRY_MIN_DISTINCT_AIRLINES = 2
-RETRY_ATTEMPTS = 2
 RETRY_DELAY_SECONDS = 5
+NEW_ROUTE_DAYS = 1
 
 # Round-trip cost-reduction flow (see _check_round_trip): airlines generally
 # don't offer bundled round-trip discounts across two *different* carriers
@@ -41,6 +46,7 @@ RETRY_DELAY_SECONDS = 5
 # that's *not* cheaper than the last known bundle price is discarded —
 # it's likely just missing the bundle discount, not a genuine change.
 BUNDLE_VERIFY_INTERVAL_DAYS = 5
+BUNDLE_SEARCH_COST = 2  # outbound search + return-leg resolution
 
 
 def _target_date(route) -> date:
@@ -105,30 +111,34 @@ def _cheapest_per_check(history_rows: list[dict]) -> list[int]:
     return list(cheapest_by_checked_at.values())
 
 
+def _is_new_route(route) -> bool:
+    created_at = route.get("created_at")
+    return bool(created_at) and _days_since(created_at) < NEW_ROUTE_DAYS
+
+
 def _search_and_select(route, target_date: date, return_date: Optional[date], preferred_window):
-    """Searches + picks cheapest-distinct-airline options, retrying a
-    couple of times (see RETRY_* above) if the first attempt comes back
-    thin. Keeps the fullest result seen across attempts, not just the last.
+    """Searches + picks cheapest-distinct-airline options, retrying once for
+    free (see RETRY_* above) if a one-way search comes back thin. Keeps the
+    fuller of the two results.
 
     For round-trip routes (return_date given), this only resolves the
     OUTBOUND leg — options here still carry outbound-only prices and a
     departure_token; _resolve_return_legs does the second SerpApi call to
-    get the final combined price + return leg. The retry logic here only
-    ever re-runs this outbound call, never the return-leg resolution.
+    get the final combined price + return leg. Never retried: SerpApi would
+    answer the identical query from its cache.
     """
-    options = flight_provider.search_flights(route["origin"], route["destination"], target_date, return_date)
+    origin, destination = route["origin"], route["destination"]
+    options = flight_provider.search_flights(origin, destination, target_date, return_date)
     best_options, matched = flight_provider.cheapest_distinct_airlines(options, preferred_window=preferred_window)
 
-    for attempt in range(1, RETRY_ATTEMPTS + 1):
-        if len(best_options) >= RETRY_MIN_DISTINCT_AIRLINES:
-            break
+    thin = not best_options or (_is_new_route(route) and len(best_options) < RETRY_MIN_DISTINCT_AIRLINES)
+    if thin and flight_provider.can_refresh(origin, destination, target_date, return_date):
         time.sleep(RETRY_DELAY_SECONDS)
-        retry_raw = flight_provider.search_flights(route["origin"], route["destination"], target_date, return_date)
         retry_options, retry_matched = flight_provider.cheapest_distinct_airlines(
-            retry_raw, preferred_window=preferred_window,
+            flight_provider.refresh_flights(origin, destination, target_date), preferred_window=preferred_window,
         )
         if len(retry_options) > len(best_options):
-            print(f"[route {route['id']}] retry {attempt} found more options "
+            print(f"[route {route['id']}] retry found more options "
                   f"({len(retry_options)} vs {len(best_options)}), using it")
             best_options, matched = retry_options, retry_matched
 
@@ -138,10 +148,8 @@ def _search_and_select(route, target_date: date, return_date: Optional[date], pr
 def _resolve_return_legs(route, target_date: date, return_date: date,
                           outbound_options: list) -> list[ResolvedPriceOption]:
     """Second-call resolution for round-trip routes: for each outbound
-    candidate (up to the existing max_results=2 distinct OUTBOUND-leg
-    airlines from _search_and_select — this "2 different airlines"
-    selection is unchanged from one-way and is never re-applied to the
-    return leg), fetches the matching return-leg options via
+    candidate (normally just one — see _fetch_serpapi_bundle; each costs a
+    search), fetches the matching return-leg options via
     fetch_return_leg and keeps the cheapest one. Because departure_token is
     per-outbound-option, the two resolved candidates can (and often will)
     come back with different return-leg airlines from each other, and
@@ -209,6 +217,11 @@ def _write_and_notify(route, checked_at: str, options: list[ResolvedPriceOption]
 
     change = pricing.classify(current_price, last_price_row["price"])
     if change == "unchanged":
+        return
+    if change == "increase" and price_source == "combined" and last_price_row.get("price_source") == "bundle":
+        # Two one-way fares usually cost more than the bundle they replace
+        # here, so this is a change of source, not evidence of a price rise.
+        print(f"[route {route['id']}] combined price is above the last bundle fare — recorded, no alert sent")
         return
 
     since = (datetime.now(timezone.utc) - timedelta(days=pricing.BASELINE_DAYS)).isoformat()
@@ -279,22 +292,49 @@ def _resolve_round_trip_legs(route, target_date: date, return_date: date, prefer
     return outbound_option, return_option, matched
 
 
-def _fetch_serpapi_bundle(route, target_date: date, return_date: date, preferred_window) -> Optional[ResolvedPriceOption]:
+def _fetch_serpapi_bundle(route, target_date: date, return_date: date, preferred_window,
+                           carrier: str) -> Optional[ResolvedPriceOption]:
     """Periodic re-verification of a same-carrier round trip's actual
     bundle-discounted price, via SerpApi's existing 2-step departure_token
     flow (_search_and_select + _resolve_return_legs — unchanged, still
     SerpApi-only regardless of FLIGHT_PROVIDER). Only called when due per
     BUNDLE_VERIFY_INTERVAL_DAYS, so this is the one place round-trip
-    checking still spends SerpApi quota. Returns None if either step comes
-    back empty.
+    checking still spends SerpApi quota: 2 searches, since only the outbound
+    option of `carrier` (the one whose bundle discount is in question) gets
+    its return leg resolved, or the cheapest one if `carrier` isn't listed.
+    Returns None if either step comes back empty.
     """
     outbound_options, _ = _search_and_select(route, target_date, return_date, preferred_window)
     if not outbound_options:
         return None
-    resolved = _resolve_return_legs(route, target_date, return_date, outbound_options)
+    outbound = next((o for o in outbound_options if o.airline == carrier), outbound_options[0])
+    resolved = _resolve_return_legs(route, target_date, return_date, [outbound])
     if not resolved:
         return None
     return min(resolved, key=lambda o: o.price)
+
+
+def _try_verify_bundle(route, target_date: date, return_date: date, preferred_window,
+                        carrier: str, checked_at: str) -> Optional[ResolvedPriceOption]:
+    """_fetch_serpapi_bundle, but never lets a SerpApi problem cost us the
+    combined price we already have for free. An attempt that did run but
+    found nothing is recorded, so it's retried after
+    BUNDLE_VERIFY_INTERVAL_DAYS instead of on every single check.
+    """
+    last_attempt_at = route.get("last_bundle_attempt_at")
+    if last_attempt_at is not None and _days_since(last_attempt_at) <= BUNDLE_VERIFY_INTERVAL_DAYS:
+        return None
+    try:
+        if serpapi_client.remaining_budget() < BUNDLE_SEARCH_COST:
+            print(f"[route {route['id']}] bundle verification postponed, not enough SerpApi budget in this run")
+            return None
+        bundle_option = _fetch_serpapi_bundle(route, target_date, return_date, preferred_window, carrier)
+    except (serpapi_client.SerpApiError, config.MissingConfig) as exc:
+        print(f"[route {route['id']}] bundle verification failed, will retry next check: {exc}")
+        return None
+    if bundle_option is None:
+        db.set_route_last_bundle_attempt_at(route["id"], checked_at)
+    return bundle_option
 
 
 def _check_round_trip(route, target_date: date, return_date: date, preferred_window) -> None:
@@ -337,10 +377,11 @@ def _check_round_trip(route, target_date: date, return_date: date, preferred_win
     needs_verification = last_verified_at is None or _days_since(last_verified_at) > BUNDLE_VERIFY_INTERVAL_DAYS
 
     if needs_verification:
-        bundle_option = _fetch_serpapi_bundle(route, target_date, return_date, preferred_window)
+        bundle_option = _try_verify_bundle(route, target_date, return_date, preferred_window,
+                                           outbound_option.airline, checked_at)
         if bundle_option is None:
-            print(f"[route {route['id']}] same-carrier round trip but SerpApi bundle verification came back "
-                  "empty — using combined fast-flights price for this check instead")
+            print(f"[route {route['id']}] same-carrier round trip without a verified bundle fare — "
+                  "using combined one-way price for this check instead")
             _write_and_notify(route, checked_at, [combined_option], matched_preferred_window,
                                target_date, return_date, price_source="combined")
             return
@@ -351,7 +392,7 @@ def _check_round_trip(route, target_date: date, return_date: date, preferred_win
 
     last_price_row = db.get_latest_price(route["id"])
     last_bundle_price = last_price_row["price"] if last_price_row else None
-    if last_bundle_price is not None and combined_price < last_bundle_price:
+    if last_bundle_price is None or combined_price < last_bundle_price:
         # A cheaper price surfaced between verifications — worth trusting
         # and worth re-verifying against SerpApi again soon, so treat this
         # as a fresh signal (reset the interval) rather than waiting out
@@ -412,6 +453,17 @@ def run(route_ids: list[str] | None = None) -> None:
     if not routes:
         print("No active ('tracking') routes to check.")
         return
+
+    # Manual routes have no event to expire them, so past ones stay
+    # 'tracking'. No provider can price a departed flight — skip them.
+    today = timeutils.vn_today()
+    upcoming = [r for r in routes if _target_date(r) >= today]
+    if len(upcoming) < len(routes):
+        print(f"Skipping {len(routes) - len(upcoming)} route(s) whose flight date has passed.")
+    routes = upcoming
+    # When quota is short, vary who gets it rather than always starving the
+    # same routes at the end of the list.
+    random.shuffle(routes)
     for route in routes:
         try:
             check_route(route)

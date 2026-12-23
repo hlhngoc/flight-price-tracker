@@ -131,6 +131,14 @@ def set_route_last_bundle_verified_at(route_id: str, checked_at: str) -> None:
     db().collection(ROUTES).document(route_id).update({"last_bundle_verified_at": checked_at})
 
 
+def set_route_last_bundle_attempt_at(route_id: str, checked_at: str) -> None:
+    """Same-carrier round-trip routes only — records a bundle verification
+    that ran but found no fare, so it isn't repeated (and billed) on every
+    check. Absent on most routes; read it with route.get(...).
+    """
+    db().collection(ROUTES).document(route_id).update({"last_bundle_attempt_at": checked_at})
+
+
 def backfill_route_return_date_field(page_size: int = 300) -> int:
     """One-time backfill for preferred_routes docs written before
     return_date existed. find_matching_route/add_route_if_new now do
