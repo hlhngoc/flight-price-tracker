@@ -55,10 +55,14 @@ def _search_fast_flights(origin: str, destination: str, flight_date: date) -> li
     time.sleep(FAST_FLIGHTS_MIN_GAP_SECONDS + random.random())
     try:
         options = fast_flights_client.search_flights(origin, destination, flight_date)
+    except fast_flights_client.FastFlightsParseError:
+        raise  # not a block: don't retry, don't count it toward one
     except fast_flights_client.FastFlightsError:
         time.sleep(FAST_FLIGHTS_RETRY_DELAY_SECONDS)
         try:
             options = fast_flights_client.search_flights(origin, destination, flight_date)
+        except fast_flights_client.FastFlightsParseError:
+            raise
         except fast_flights_client.FastFlightsError:
             _consecutive_failures += 1
             raise

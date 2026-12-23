@@ -23,10 +23,13 @@ KNOWN LIMITATIONS (flag if hit in production, do not silently work around):
   return_airline/return_departure_time fully populated whenever round-trip
   does ship.
 """
+import json
 from datetime import date
 from typing import Optional
 
-from fast_flights import FlightQuery, FlightsNotFound, create_filter, get_flights
+from fast_flights import FlightQuery, FlightsNotFound, create_filter, fetch_flights_html
+from fast_flights.parser import parse_js
+from selectolax.lexbor import LexborHTMLParser
 
 from . import config
 from .serpapi_client import FlightOption  # same shape callers already rely on
@@ -36,8 +39,51 @@ class FastFlightsError(RuntimeError):
     pass
 
 
+class FastFlightsParseError(FastFlightsError):
+    """Google did answer with flight data, but in a shape we can't read.
+    Says nothing about being blocked, and an immediate retry won't help.
+    """
+
+
 class FastFlightsRoundTripUnsupported(RuntimeError):
     pass
+
+
+def _parse_page(html: str):
+    """Replaces fast_flights.parser.parse, which has two problems (3.1.0):
+      - one itinerary without a price (Google shows "price unavailable",
+        e.g. VietJet on HAN->VCA) crashes the whole page with "list index
+        out of range", losing every other airline's fare with it;
+      - it reads only the "other flights" list and ignores "top flights".
+    Merges both lists, drops unpriced entries, then lets the library's own
+    parse_js build the result.
+    """
+    tree = LexborHTMLParser(html)
+    script = tree.css_first(r"script.ds\:1")
+    if script is None:
+        # Consent page, captcha or block. The title tells which one.
+        title = tree.css_first("title")
+        raise FastFlightsError(
+            f"no flight data in page (title: {title.text().strip()[:80] if title else None!r}, {len(html)} chars)"
+        )
+
+    js = script.text()
+    try:
+        data = js.split("data:", 1)[1].rsplit(",", 1)[0]
+        if data.endswith("errorHasStatus: true"):
+            raise FlightsNotFound("no flights found; received error")
+        payload = json.loads(data)
+        entries = [entry for bucket in payload[2:4] for entry in ((bucket or [None])[0] or [])]
+        # entry[1][0] is [None, price], or empty when there is no price.
+        priced = [e for e in entries if len(e[1][0] or []) > 1 and e[1][0][1] is not None]
+        if len(priced) < len(entries):
+            print(f"[fast_flights] ignored {len(entries) - len(priced)} of {len(entries)} flight(s) without a price")
+        if not priced:
+            return []
+        payload[3] = [priced]
+        return parse_js(f"data:{json.dumps(payload)}, sideChannel: {{}}")
+    except (IndexError, KeyError, TypeError, ValueError) as exc:
+        raise FastFlightsParseError(f"unreadable flight data ({type(exc).__name__}: {exc})") from exc
 
 
 def _format_datetime(simple_datetime) -> str:
@@ -111,10 +157,10 @@ def search_flights(origin: str, destination: str, flight_date: date,
             currency="VND",
             language="vi",
         )
-        results = get_flights(query)
+        results = _parse_page(fetch_flights_html(query))
     except FlightsNotFound:
         return []
-    except FastFlightsRoundTripUnsupported:
+    except FastFlightsError:
         raise
     except Exception as exc:
         raise FastFlightsError(
