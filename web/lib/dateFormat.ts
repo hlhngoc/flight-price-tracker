@@ -8,6 +8,13 @@ export function formatDmy(isoDate: string | null | undefined): string {
   return `${d}/${m}/${y}`;
 }
 
+const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+
+// Short Vietnamese weekday for an ISO date; computed in UTC so it can't shift.
+export function weekdayVn(isoDate: string): string {
+  return WEEKDAYS[new Date(`${isoDate}T00:00:00Z`).getUTCDay()] ?? "";
+}
+
 // departureTime is "YYYY-MM-DD HH:MM" (as returned by SerpApi) — extract
 // just the trailing "HH:MM" for display.
 export function formatTime(departureTime: string | null | undefined): string {

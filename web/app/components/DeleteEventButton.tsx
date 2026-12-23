@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { startTransition, useState } from "react";
 import { useDashboard } from "./Dashboard";
+import { TrashIcon } from "./DeleteRouteButton";
 import { useToast } from "./ToastProvider";
 
 export default function DeleteEventButton({
@@ -45,7 +46,7 @@ export default function DeleteEventButton({
       title={variant === "icon" ? "Xoá" : undefined}
       aria-label={variant === "icon" ? "Xoá" : undefined}
     >
-      {pending ? "..." : variant === "icon" ? "🗑️" : "Xoá"}
+      {pending ? "..." : variant === "icon" ? <TrashIcon /> : "Xoá"}
     </button>
   );
 }

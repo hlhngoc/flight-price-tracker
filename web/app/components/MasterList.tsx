@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { MasterListRow } from "@/lib/dashboardView";
 import MasterListItem from "./MasterListItem";
 
@@ -16,7 +17,14 @@ export default function MasterList({
 }) {
   const hasAnyRows = sections.some((s) => s.rows.length > 0);
   if (!hasAnyRows) {
-    return <p className="empty">Chưa có route nào được theo dõi.</p>;
+    return (
+      <div className="empty">
+        <p>Chưa theo dõi chặng bay nào.</p>
+        <Link className="button" href="/add-route">
+          + Thêm chặng đầu tiên
+        </Link>
+      </div>
+    );
   }
 
   return (
@@ -24,12 +32,15 @@ export default function MasterList({
       {sections.map(
         (section) =>
           section.rows.length > 0 && (
-            <div className="master-list-section" key={section.key}>
-              <div className="master-list-section-label">{section.label}</div>
+            <section className="master-list-section" key={section.key} aria-label={section.label}>
+              <h2 className="master-list-section-label">
+                {section.label}
+                <span className="section-count">{section.rows.length}</span>
+              </h2>
               {section.rows.map((row) => (
                 <MasterListItem key={row.id} row={row} isSelected={row.id === selectedId} />
               ))}
-            </div>
+            </section>
           )
       )}
     </div>

@@ -63,6 +63,8 @@ export default function EditEventForm({
       } else {
         setResult(data);
       }
+    } catch {
+      setError("Không kết nối được máy chủ, thử lại sau.");
     } finally {
       setSubmitting(false);
     }
@@ -133,8 +135,8 @@ export default function EditEventForm({
         Mã sân bay đến
         <input value={destination} onChange={(e) => setDestination(e.target.value)} />
       </label>
-      {error && <p className="error">{error}</p>}
-      <button type="submit" disabled={submitting}>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button type="submit" disabled={submitting} aria-busy={submitting}>
         {submitting ? "Đang lưu..." : "Lưu thay đổi"}
       </button>
     </form>

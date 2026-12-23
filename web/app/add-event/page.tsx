@@ -83,23 +83,25 @@ export default function AddEventPage() {
       }
       setResult(data);
       setResolved(null);
+    } catch {
+      setError("Không kết nối được máy chủ, thử lại sau.");
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <main>
+    <main className="form-page">
       <Link className="back-link" href="/">
-        ← Dashboard
+        ← Danh sách
       </Link>
       <h1>Thêm sự kiện</h1>
-      <p style={{ color: "var(--muted)", fontSize: 13 }}>
+      <p className="page-intro">
         Hệ thống sẽ chọn tối đa 5 slot bay hợp lý (ngày + khung giờ), tự động trở thành route được
         theo dõi.
       </p>
 
-      {!resolved && (
+      {!resolved && !result && (
         <form className="stack" onSubmit={onSubmit}>
           <label>
             Tên sự kiện
@@ -141,7 +143,7 @@ export default function AddEventPage() {
             Mã sân bay đến (tùy chọn — mặc định suy ra từ địa điểm)
             <input value={destination} onChange={(e) => setDestination(e.target.value)} />
           </label>
-          {error && <p className="error">{error}</p>}
+          {error && <p className="error" role="alert">{error}</p>}
           <button type="submit">Kiểm tra & tiếp tục</button>
         </form>
       )}
@@ -159,12 +161,12 @@ export default function AddEventPage() {
             <li>Độ linh hoạt: {resolved.flexibilityDays} ngày trước sự kiện</li>
             <li>Khung giờ bay ưa thích: {resolved.timeWindow || "(không có, để AI tự chọn)"}</li>
           </ul>
-          {error && <p className="error">{error}</p>}
+          {error && <p className="error" role="alert">{error}</p>}
           <div className="row-actions">
             <button type="button" className="button-secondary" onClick={() => setResolved(null)} disabled={submitting}>
               Sửa lại
             </button>
-            <button type="button" onClick={confirmAndCreate} disabled={submitting}>
+            <button type="button" onClick={confirmAndCreate} disabled={submitting} aria-busy={submitting}>
               {submitting ? "Đang xử lý..." : "Xác nhận, tạo sự kiện"}
             </button>
           </div>
@@ -173,7 +175,9 @@ export default function AddEventPage() {
 
       {result && (
         <div className="result-card">
-          <p>Đã tạo event #{result.eventId}.</p>
+          <p>
+            <strong>Đã tạo sự kiện.</strong>
+          </p>
           {result.pending && <p>{result.message}</p>}
           {!result.pending && result.totalSlots === 0 && (
             <p>AI không tìm được slot bay phù hợp cho sự kiện này.</p>

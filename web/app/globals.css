@@ -1,14 +1,23 @@
+/* ------------------------------------------------------------- tokens -- */
+
 :root {
   color-scheme: light dark;
   --bg: #ffffff;
-  --fg: #1a1a1a;
-  --muted: #6b7280;
-  --border: #e5e7eb;
+  --page: #f5f7fb;
+  --fg: #0f172a;
+  --muted: #5b6678;
+  --border: #e2e8f0;
   --accent: #2563eb;
   --accent-fg: #ffffff;
-  --card: #f9fafb;
+  --accent-soft: #eaf1ff;
+  --card: #f5f7fb;
   --danger: #dc2626;
-  --success: #16a34a;
+  --success: #15803d;
+  --success-soft: #e8f6ee;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(15, 23, 42, 0.05);
+  --shadow-lg: 0 16px 48px rgba(15, 23, 42, 0.18);
   /* Best-price blue — deliberately NOT re-declared in the dark-mode block
      below (unlike --accent, which does shift to #3b82f6 there): the price
      spec calls for this exact color fixed across both themes. */
@@ -17,17 +26,24 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1115;
-    --fg: #e5e7eb;
-    --muted: #9ca3af;
-    --border: #262a33;
+    --bg: #171b23;
+    --page: #0f1218;
+    --fg: #e8ecf3;
+    --muted: #9aa5b5;
+    --border: #2a303b;
     --accent: #3b82f6;
     --accent-fg: #0f1115;
-    --card: #171a21;
+    --accent-soft: #1b2a45;
+    --card: #1e232d;
     --danger: #f87171;
     --success: #4ade80;
+    --success-soft: #17301f;
+    --shadow: none;
+    --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.5);
   }
 }
+
+/* --------------------------------------------------------------- base -- */
 
 * {
   box-sizing: border-box;
@@ -35,10 +51,18 @@
 
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--page);
   color: var(--fg);
   font-size: 15px;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 
 main {
@@ -47,48 +71,9 @@ main {
   padding: 24px 16px 64px;
 }
 
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 24px;
-}
-
-.page-header h1 {
-  font-size: 22px;
-  margin: 0;
-}
-
-.actions {
-  display: flex;
-  gap: 8px;
-}
-
-.button,
-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--accent);
-  color: var(--accent-fg);
-  border: none;
-  border-radius: 6px;
-  padding: 8px 14px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  text-decoration: none;
-}
-
-/* Hover only for real mouse/trackpad — on touch, :hover sticks after a tap
-   and iOS can swallow the first tap as a "hover" when it changes styles. */
-@media (hover: hover) and (pointer: fine) {
-  .button:hover,
-  button:hover {
-    opacity: 0.9;
-  }
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* Remove the ~300ms double-tap-zoom delay and the grey tap flash; give
@@ -98,10 +83,50 @@ button,
 input,
 label,
 select,
-textarea,
-.master-item {
+textarea {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+
+.subtext {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 14px;
+  margin: 0;
+}
+
+.empty {
+  color: var(--muted);
+  padding: 48px 24px;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------ buttons -- */
+
+.button,
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 8px 16px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 120ms, border-color 120ms, opacity 120ms;
 }
 
 .button:active,
@@ -109,13 +134,35 @@ button:active {
   opacity: 0.75;
 }
 
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+button[aria-busy="true"]::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+
 .button-secondary {
-  background: transparent;
+  background: var(--bg);
   color: var(--fg);
-  border: 1px solid var(--border);
+  border-color: var(--border);
+}
+
+.button-ghost {
+  background: transparent;
+  color: var(--muted);
+  padding: 8px 10px;
 }
 
 .button-link {
+  min-height: 0;
   background: transparent;
   color: var(--accent);
   border: none;
@@ -128,147 +175,220 @@ button:active {
   color: var(--danger);
 }
 
-.row-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
 .button-danger {
   background: var(--danger);
   color: #ffffff;
 }
 
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 50;
-  padding: 16px;
-}
-
-.modal-card {
+.icon-button {
+  width: 40px;
+  padding: 0;
   background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 20px;
-  max-width: 380px;
-  width: 100%;
+  color: var(--muted);
+  border-color: var(--border);
 }
 
-.modal-card p {
-  margin: 0 0 12px;
+/* Hover only for real mouse/trackpad — on touch, :hover sticks after a tap
+   and iOS can swallow the first tap as a "hover" when it changes styles. */
+@media (hover: hover) and (pointer: fine) {
+  .button:hover:not(.button-secondary),
+  button:hover:not(:disabled) {
+    opacity: 0.9;
+  }
+  .button-secondary:hover,
+  .icon-button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
 }
 
-.modal-options {
+.row-actions {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-.modal-options label {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.booked-alternatives {
-  max-height: 45vh;
-  overflow-y: auto;
-}
-
-/* Beats the later generic form label rule, which stacks the checkbox */
-.modal-options.booked-alternatives label {
-  flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 10px;
 }
 
-.mark-booked {
-  display: flex;
-  justify-content: center;
-  margin-top: 12px;
-}
+/* ------------------------------------------------- badges and statuses -- */
 
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-
-th,
-td {
-  text-align: left;
-  padding: 10px 8px;
-  border-bottom: 1px solid var(--border);
-  vertical-align: top;
-}
-
-th {
-  color: var(--muted);
-  font-weight: 500;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-
-.empty {
-  color: var(--muted);
-  padding: 32px 0;
-  text-align: center;
-}
-
+.badge,
 .status {
-  display: inline-block;
-  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
   border-radius: 999px;
   font-size: 12px;
-  border: 1px solid var(--border);
-}
-
-.status-tracking {
+  font-weight: 700;
   color: var(--accent);
+  background: var(--accent-soft);
+  white-space: nowrap;
 }
 
+.badge-booked,
 .status-booked {
   color: var(--success);
+  background: var(--success-soft);
 }
 
+.badge-plain,
 .status-expired {
   color: var(--muted);
-}
-
-.status-pending {
-  color: var(--accent);
+  background: var(--card);
 }
 
 .status-error {
   color: var(--danger);
 }
 
-.pending-events-table {
-  margin-bottom: 24px;
+.trend-icon {
+  font-weight: 800;
+}
+
+.trend-down {
+  color: var(--success);
+}
+
+.trend-up {
+  color: var(--danger);
+}
+
+/* -------------------------------------------------------------- forms -- */
+
+.form-page {
+  max-width: 560px;
+}
+
+.form-page h1 {
+  margin: 12px 0 4px;
+}
+
+.page-intro {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 0 0 20px;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
 }
 
 form.stack {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  max-width: 480px;
+  gap: 16px;
+}
+
+.form-page > form.stack,
+.login-wrap,
+.result-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 24px;
+}
+
+.result-card {
+  margin-top: 16px;
+}
+
+.result-card p:first-child {
+  margin-top: 0;
+}
+
+.result-card ul {
+  padding-left: 20px;
 }
 
 label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.field-row {
+  display: flex;
+  gap: 12px;
+}
+
+.field-row > label {
+  flex: 1;
+  min-width: 0;
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+  font-weight: 500;
+  /* 16px minimum, or iOS zooms the page when a field gets focus */
+  font-size: 16px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+}
+
+input::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  flex-shrink: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.login-wrap {
+  max-width: 360px;
+  margin: 16vh auto 0;
+}
+
+.login-wrap h1 {
+  margin: 0 0 20px;
+}
+
+/* Preferred time window picker (preset dropdown + custom Từ/Đến range) */
+.time-window-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.time-window-custom {
+  display: flex;
+  gap: 12px;
+}
+
+.time-window-field {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -276,61 +396,12 @@ label {
   color: var(--muted);
 }
 
-input,
-textarea,
-select {
-  font: inherit;
-  color: var(--fg);
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 8px 10px;
+.time-window-hint {
+  margin: 0;
+  font-weight: 500;
 }
 
-.error {
-  color: var(--danger);
-  font-size: 13px;
-}
-
-.subtext {
-  color: var(--muted);
-  font-size: 12px;
-  margin-top: 2px;
-}
-
-.window-warning {
-  color: #b45309;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-@media (prefers-color-scheme: dark) {
-  .window-warning {
-    color: #fbbf24;
-  }
-}
-
-.result-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 16px;
-  margin-top: 16px;
-  font-size: 14px;
-}
-
-.login-wrap {
-  max-width: 320px;
-  margin: 20vh auto 0;
-}
-
-.back-link {
-  color: var(--muted);
-  font-size: 13px;
-  text-decoration: none;
-}
-
-/* ----------------------------------------------- master-detail dashboard */
+/* -------------------------------------------------- dashboard: layout -- */
 
 .dashboard-main {
   max-width: none;
@@ -344,11 +415,35 @@ select {
   flex-direction: column;
 }
 
-.dashboard-main .page-header {
-  padding: 16px 24px;
-  margin-bottom: 0;
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 12px 24px;
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 19px;
+}
+
+.brand svg {
+  color: var(--accent);
+  transform: rotate(45deg);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .app-shell {
@@ -358,112 +453,188 @@ select {
 }
 
 .master-panel {
-  width: 34%;
-  min-width: 300px;
-  max-width: 420px;
+  width: 36%;
+  min-width: 320px;
+  max-width: 440px;
   overflow-y: auto;
+  background: var(--bg);
   border-right: 1px solid var(--border);
 }
 
 .detail-panel-wrap {
   flex: 1;
+  min-width: 0;
   overflow-y: auto;
-  padding: 24px 32px;
+  padding: 28px 32px;
 }
 
-.detail-fade {
-  animation: fade-in 150ms ease-in;
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@media (max-width: 767px) {
-  .app-shell {
-    display: block;
-  }
-  .master-panel {
-    width: 100%;
-    max-width: none;
-    border-right: none;
-  }
-  .detail-panel-wrap {
-    display: none;
-  }
-  .app-shell[data-has-selection="true"] .master-panel {
-    display: none;
-  }
-  .app-shell[data-has-selection="true"] .detail-panel-wrap {
-    display: block;
-    width: 100%;
-    padding: 16px;
-  }
-  .detail-panel-wrap .mobile-back {
-    display: inline-flex;
-    background: transparent;
-    color: var(--accent);
-    border: none;
-    padding: 8px 0;
-    margin-bottom: 8px;
-    font-size: 15px;
-  }
-}
-
-/* Momentum scrolling + no scroll chaining to the page on iOS. */
+/* No scroll chaining to the page on iOS. */
 .master-panel,
 .detail-panel-wrap {
-  -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
 }
 
-/* Master list */
+.detail-fade {
+  max-width: 600px;
+  margin: 0 auto;
+  animation: fade-in 150ms ease-in;
+}
+
+.mobile-back {
+  display: none;
+}
+
+/* ----------------------------------------------------- dashboard: list -- */
+
+.master-list {
+  padding-bottom: 24px;
+}
 
 .master-list-section-label {
-  padding: 12px 16px 4px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 10px 20px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.section-count {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .master-item-row {
   position: relative;
+  border-bottom: 1px solid var(--border);
 }
 
 .master-item {
-  display: block;
-  padding: 12px 16px 14px;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  /* right padding leaves room for the kebab button */
+  padding: 10px 48px 10px 17px;
   border-left: 3px solid transparent;
-  border-bottom: 1px solid var(--border);
   text-decoration: none;
   color: var(--fg);
+}
+
+.master-item[data-kind="event"] {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.master-item:active {
+  background: var(--card);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .master-item:hover {
+    background: var(--card);
+  }
+}
+
+.master-item[data-active="true"] {
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.master-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.master-item-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.25;
+}
+
+.date-weekday {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.date-day {
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.master-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.master-item-title,
+.master-item-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.master-item-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.master-item-sub {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.master-item-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.master-item-price {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 15px;
+}
+
+.best-price {
+  font-weight: 800;
+  color: var(--price-highlight);
+  font-variant-numeric: tabular-nums;
+}
+
+.best-price.muted {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 /* Visible by default (touch: phone + iPad). Only hidden-until-hover on
    devices with a real hover pointer — previously iPad (>=768px, no hover)
    got opacity:0 + a :hover reveal, so iOS sometimes ate the first tap on a
-   row as a hover, and the invisible button still caught taps near the
-   row's bottom-right corner. */
+   row as a hover. */
 .kebab-trigger {
   position: absolute;
-  bottom: 4px;
-  right: 6px;
-  opacity: 1;
+  top: 50%;
+  right: 2px;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  padding: 0;
   background: transparent;
   color: var(--muted);
-  border: none;
-  padding: 8px 12px;
-  min-width: 36px;
-  min-height: 36px;
-  justify-content: center;
-  font-size: 18px;
+  font-size: 20px;
   line-height: 1;
 }
 
@@ -480,30 +651,38 @@ select {
 
 .kebab-dropdown {
   position: absolute;
-  bottom: 34px;
-  right: 8px;
+  top: calc(50% + 18px);
+  right: 10px;
   z-index: 10;
+  min-width: 140px;
+  padding: 6px;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 6px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-  min-width: 120px;
-  padding: 4px;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+}
+
+.kebab-dropdown-item,
+.kebab-dropdown-item > .button-link {
   display: flex;
-  flex-direction: column;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  background: transparent;
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
 }
 
 .kebab-dropdown-item {
-  display: block;
-  width: 100%;
-  text-align: left;
-  background: transparent;
-  border: none;
-  color: var(--fg);
-  padding: 6px 10px;
-  font-size: 13px;
-  border-radius: 4px;
-  cursor: pointer;
+  padding: 0 10px;
+  border-radius: 6px;
+}
+
+.kebab-dropdown-item > .button-link-danger {
+  color: var(--danger);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -512,101 +691,11 @@ select {
   }
 }
 
-.kebab-dropdown-item:active {
-  background: var(--card);
-}
+/* --------------------------------------------------- dashboard: detail -- */
 
-@media (hover: none), (pointer: coarse) {
-  .kebab-dropdown-item {
-    padding: 12px 14px;
-    font-size: 15px;
-  }
+.detail-header {
+  margin-bottom: 20px;
 }
-
-.master-item:active {
-  background: var(--card);
-}
-
-.mobile-back {
-  display: none;
-}
-
-.master-item[data-active="true"] {
-  border-left-color: var(--accent);
-  background: var(--card);
-}
-
-.master-item .ticket-badge {
-  position: absolute;
-  top: 10px;
-  left: 12px;
-  font-size: 10px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  color: var(--accent-fg);
-  background: var(--accent);
-}
-
-.master-item-title {
-  display: block;
-  text-align: center;
-  font-weight: 700;
-  font-size: 14px;
-  color: var(--fg);
-  margin-top: 2px;
-}
-
-.master-item-codes {
-  display: block;
-  text-align: center;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--muted);
-  margin-top: 6px;
-}
-
-.master-item-time {
-  font-weight: 400;
-}
-
-.master-item .best-price {
-  position: absolute;
-  top: 10px;
-  right: 12px;
-  font-weight: 700;
-  font-size: 14px;
-  color: var(--price-highlight);
-  font-variant-numeric: tabular-nums;
-}
-
-.master-item .best-price.muted {
-  color: var(--muted);
-  font-weight: 400;
-}
-
-.master-item .master-item-status {
-  position: absolute;
-  top: 10px;
-  right: 12px;
-  font-size: 11px;
-}
-
-.master-item .trend-icon {
-  position: absolute;
-  top: 32px;
-  right: 12px;
-  font-size: 13px;
-}
-
-.trend-down {
-  color: var(--success);
-}
-
-.trend-up {
-  color: var(--danger);
-}
-
-/* Detail panel */
 
 .detail-header-top {
   display: flex;
@@ -616,65 +705,37 @@ select {
 }
 
 .detail-title {
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--fg);
   margin: 0;
-}
-
-/* Manual-route selection's title is the route's origin→destination codes,
-   not a human-chosen name — spec's "Flight leg block: 28px/700" applies to
-   that content, not the "Event title header: 20px/600" spec .detail-title
-   otherwise follows for actual event names. */
-.detail-title-codes {
-  font-size: 28px;
-  font-weight: 700;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .action-bar {
   display: flex;
-  align-items: center;
   gap: 8px;
-}
-
-.icon-button {
-  background: transparent;
-  color: var(--fg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 6px 10px;
-  font-size: 14px;
-  text-decoration: none;
-  line-height: 1;
+  flex-shrink: 0;
 }
 
 .detail-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 4px 12px;
   color: var(--muted);
-  font-size: 13px;
-  margin-top: 8px;
+  font-size: 14px;
+  margin-top: 4px;
 }
 
 .combo-highlight {
   display: inline-block;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 8px 12px;
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
+  padding: 8px 14px;
   margin-top: 12px;
   font-size: 14px;
 }
 
-.route-detail-block {
-  border-top: 1px solid var(--border);
-  padding-top: 20px;
-  margin-top: 20px;
-}
-
-.route-detail-block:first-of-type {
-  border-top: none;
+.route-detail-block + .route-detail-block {
+  margin-top: 40px;
 }
 
 .route-detail-header {
@@ -682,153 +743,183 @@ select {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 8px;
-  font-size: 13px;
+}
+
+.route-detail-date {
+  font-weight: 800;
 }
 
 .route-detail-reasoning {
   margin: 0 0 12px;
 }
 
-.leg-card {
+.leg-card,
+.price-comparison-block,
+.price-history {
+  background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 14px 12px;
-  text-align: center;
-  position: relative;
-  max-width: 320px;
-  margin: 0 auto;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 20px 24px;
 }
 
 .leg-tag {
-  position: absolute;
-  top: -9px;
-  left: 12px;
-  background: var(--bg);
-  padding: 0 6px;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
 }
 
-.leg-codes {
-  font-size: 28px;
-  font-weight: 800;
-  color: var(--fg);
-  letter-spacing: 2px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* letter-spacing at 28px can push a code like "SGN ➔ VCA" close to
-   .leg-card's available width on narrow phones — pull it back rather than
-   risk a wrapped/overflowing line. Not verified in a real browser (no
-   live-test environment here) — re-check at <768px and drop to 0 if 1px
-   still overflows. */
-@media (max-width: 767px) {
-  .leg-codes {
-    letter-spacing: 1px;
-  }
-}
-
-.leg-city {
-  font-size: 12px;
-  color: var(--muted);
-  margin-top: 2px;
-}
-
-.leg-time {
-  font-size: 16px;
-  font-weight: 500;
-  color: var(--muted);
+.leg-route {
+  display: flex;
+  align-items: center;
+  gap: 16px;
   margin-top: 4px;
 }
 
-.stepper-connector {
-  width: 2px;
-  background: var(--border);
-  height: 20px;
-  margin: 0 auto;
+.leg-end {
+  display: flex;
+  flex-direction: column;
 }
 
+.leg-end-right {
+  text-align: right;
+}
+
+.leg-code {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+}
+
+.leg-city {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Dashed flight path with the plane sitting on it */
+.leg-path {
+  flex: 1;
+  min-width: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+}
+
+.leg-path::before,
+.leg-path::after {
+  content: "";
+  flex: 1;
+  border-top: 2px dashed var(--border);
+}
+
+.leg-path svg {
+  flex-shrink: 0;
+  transform: scaleX(-1);
+}
+
+.leg-time {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.leg-time strong {
+  color: var(--fg);
+  font-size: 16px;
+}
+
+.stepper-connector,
 .price-comparison-spacer {
   height: 12px;
 }
 
-.price-comparison-block {
-  max-width: 320px;
-  margin: 0 auto;
-}
-
 .price-source-label {
-  margin-bottom: 4px;
+  margin: 0 0 8px;
 }
 
 .price-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  align-items: baseline;
-  padding: 4px 0;
+  align-items: center;
+  gap: 4px 16px;
 }
 
 .price-row-left {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
+  flex-direction: column;
 }
 
 .price-row-label {
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   color: var(--muted);
+  font-size: 13px;
 }
 
 .price-row-airline {
   font-size: 16px;
-  font-weight: 600;
-  color: var(--fg);
+  font-weight: 700;
 }
 
 .price-row-price {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
 .price-row.primary .price-row-price {
-  font-size: 24px;
-  font-weight: 700;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.2;
   color: var(--price-highlight);
 }
 
-.price-row:not(.primary) .price-row-price {
-  font-size: 20px;
-  font-weight: 400;
-  color: var(--muted);
-}
-
 .price-row-sep {
-  border-top: 1px dashed var(--border);
-  margin: 2px 0;
+  border-top: 1px solid var(--border);
+  margin: 12px 0;
 }
 
-.price-warning-icon {
-  color: #b45309;
-  margin-left: 6px;
+.price-warning {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
 }
 
-@media (prefers-color-scheme: dark) {
-  .price-warning-icon {
-    color: #fbbf24;
-  }
+.price-updated {
+  margin-top: 12px;
 }
 
-/* Price history chart (PriceHistoryChart.tsx) */
+.price-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+/* Price + "booked" action. A plain row on desktop, a sticky bar on phones. */
+.booking-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.booking-bar-summary {
+  display: none;
+}
+
+/* ------------------------------ price history chart (PriceHistoryChart) -- */
 
 .price-history {
-  max-width: 420px;
-  margin: 16px auto 0;
-  padding-top: 12px;
-  border-top: 1px dashed var(--border);
+  margin-top: 12px;
 }
 
 .price-history-placeholder {
@@ -837,33 +928,30 @@ select {
 
 .price-history-head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: 8px;
+  gap: 0 12px;
 }
 
 .price-history-title {
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: var(--muted);
+  font-size: 15px;
+  font-weight: 800;
 }
 
 .price-history-delta {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .price-history-stats {
   font-variant-numeric: tabular-nums;
-  margin: 2px 0 6px;
+  margin: 2px 0 10px;
 }
 
 .price-history-stats strong {
   color: var(--fg);
-  font-weight: 600;
 }
 
 .price-history-plot {
@@ -874,7 +962,6 @@ select {
   display: block;
   width: 100%;
   height: auto;
-  overflow: visible;
 }
 
 .ph-grid {
@@ -884,14 +971,19 @@ select {
 
 .ph-axis {
   fill: var(--muted);
-  font-size: 10px;
+  font-size: 9px;
   font-variant-numeric: tabular-nums;
+}
+
+.ph-area {
+  fill: var(--accent);
+  opacity: 0.08;
 }
 
 .ph-line {
   fill: none;
   stroke: var(--accent);
-  stroke-width: 2;
+  stroke-width: 1.75;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
@@ -923,86 +1015,331 @@ select {
   position: absolute;
   top: -6px;
   pointer-events: none;
-  background: var(--card);
+  background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
   white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-lg);
   z-index: 2;
 }
 
 .ph-tooltip-price {
-  font-weight: 700;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: var(--fg);
 }
 
 .ph-tooltip-meta {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
-/* Modal (Add/Edit) + Toast */
+/* ------------------------------------------------------ modal + toast -- */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.4);
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 420px;
+  max-height: 90vh;
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  padding: 24px;
+  outline: none;
+}
 
 .modal-card-wide {
   max-width: 560px;
-  max-height: 90vh;
-  overflow-y: auto;
+}
+
+.modal-card p {
+  margin: 0 0 12px;
+}
+
+.modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: -8px -12px 12px 0;
 }
 
 .modal-title {
-  margin: 0 0 12px;
-  font-size: 18px;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.modal-close {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.modal-options {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 16px;
+}
+
+.modal-options label {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.booked-alternatives {
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 4px 14px;
+  background: var(--card);
+  border-radius: var(--radius-sm);
+}
+
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .toast-stack {
   position: fixed;
-  bottom: 16px;
-  right: 16px;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 60;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
 }
 
 .toast {
-  background: var(--success);
-  color: #0f1115;
-  padding: 10px 16px;
-  border-radius: 6px;
+  background: #0f172a;
+  color: #ffffff;
+  padding: 10px 18px;
+  border-radius: var(--radius-sm);
   font-size: 14px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
 }
 
 .toast.error-toast {
-  background: var(--danger);
-  color: #ffffff;
+  background: #dc2626;
 }
 
-/* Preferred time window picker (preset dropdown + custom Từ/Đến range) */
-.time-window-picker {
+/* ---------------------------------------------------- loading skeleton -- */
+
+.skeleton {
+  display: block;
+  border-radius: 8px;
+  background: var(--border);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.skeleton-row {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 4px;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
 }
 
-.time-window-custom {
-  display: flex;
-  gap: 12px;
+.skeleton-date {
+  width: 46px;
+  height: 36px;
 }
 
-.time-window-field {
+.skeleton-line {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
-  color: var(--muted);
+  height: 14px;
 }
 
-.time-window-hint {
-  margin: 0;
-  font-size: 12px;
+.skeleton-price {
+  width: 84px;
+  height: 18px;
+}
+
+.skeleton-title,
+.skeleton-card {
+  max-width: 600px;
+  margin: 0 auto 16px;
+}
+
+.skeleton-title {
+  height: 32px;
+}
+
+.skeleton-card {
+  height: 150px;
+  border-radius: var(--radius);
+}
+
+.skeleton-chart {
+  height: 180px;
+}
+
+/* ---------------------------------------------------------- animation -- */
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
+  }
+}
+
+/* ------------------------------------------------------------- phones -- */
+
+@media (max-width: 767px) {
+  .page-header {
+    padding: 10px 16px;
+  }
+  .actions {
+    width: 100%;
+  }
+  .actions .button {
+    flex: 1;
+    padding: 8px;
+  }
+  .button,
+  button:not(.button-link) {
+    min-height: 44px;
+  }
+  .icon-button {
+    width: 44px;
+  }
+
+  .master-panel {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    border-right: none;
+  }
+  .detail-panel-wrap,
+  .app-shell[data-has-selection="true"] .master-panel {
+    display: none;
+  }
+  .app-shell[data-has-selection="true"] .detail-panel-wrap {
+    display: block;
+    padding: 0 16px;
+  }
+  /* The header's "add" buttons only matter next to the list */
+  .dashboard-main:has(.app-shell[data-has-selection="true"]) .page-header {
+    display: none;
+  }
+
+  .master-list-section-label {
+    padding: 10px 16px;
+  }
+  .master-item {
+    gap: 10px;
+    padding-left: 9px;
+  }
+  /* The list and the detail never show together here, so the default
+     desktop selection would just look like a stray highlight. */
+  .master-item[data-active="true"] {
+    border-left-color: transparent;
+    background: transparent;
+  }
+
+  .mobile-back {
+    display: inline-flex;
+    background: transparent;
+    color: var(--accent);
+    padding: 8px 0;
+    margin: 4px 0;
+    font-size: 15px;
+  }
+
+  .leg-card,
+  .price-comparison-block,
+  .price-history,
+  .form-page > form.stack,
+  .result-card {
+    padding: 16px;
+  }
+
+  .booking-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    justify-content: space-between;
+    margin: 16px -16px 0;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+  }
+  .booking-bar-summary {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+  }
+  .booking-bar-date {
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  /* Dialogs become bottom sheets, within thumb reach */
+  .modal-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal-card {
+    max-width: none;
+    border-radius: 20px 20px 0 0;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+  }
+  .modal-actions > button {
+    flex: 1;
+  }
+
+  .toast-stack {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
 }

@@ -29,6 +29,8 @@ interface MasterListRowBase {
   // old table-based dashboard showed this per row; carried into the Master
   // List row so it isn't only visible after clicking into the Detail Panel.
   departureTime: string | null;
+  airline: string | null; // of the same price record as bestPrice
+  isCheapest?: boolean; // lowest price among the rows of its section
 }
 
 // Carries the full underlying doc (not just the projected display fields)
@@ -106,12 +108,13 @@ export function buildManualRow(routeInfo: RouteInfo): MasterListRow {
     // Manual routes have no separate "name" field — using origin→destination
     // here would just duplicate the .master-item-codes line below it, so
     // show the flight date instead (new, non-redundant info).
-    title: `${route.status === "booked" ? "Đã đặt · " : ""}Bay ${flightDateLabel(route)}`,
+    title: `Bay ${flightDateLabel(route)}`,
     originCode: route.origin,
     destinationCode: route.destination,
     bestPrice: prices[0]?.price ?? null,
     trend: trend.trend,
     departureTime: prices[0]?.departure_time ?? null,
+    airline: prices[0]?.airline ?? null,
     route,
   };
 }
@@ -140,6 +143,7 @@ export function buildEventRow(event: EventDoc, routeInfos: RouteInfo[]): MasterL
     bestPrice: best?.prices[0]?.price ?? null,
     trend: best?.trend.trend ?? null,
     departureTime: best?.prices[0]?.departure_time ?? null,
+    airline: best?.prices[0]?.airline ?? null,
     aiStatus: event.ai_status,
     event,
   };

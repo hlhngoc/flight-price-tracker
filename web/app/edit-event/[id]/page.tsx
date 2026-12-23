@@ -12,12 +12,12 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
   if (!event) notFound();
 
   return (
-    <main>
+    <main className="form-page">
       <Link className="back-link" href="/">
-        ← Dashboard
+        ← Danh sách
       </Link>
       <h1>Sửa sự kiện</h1>
-      <p style={{ color: "var(--muted)", fontSize: 13 }}>
+      <p className="page-intro">
         Sửa origin/destination, độ linh hoạt, khung giờ ưa thích hoặc giờ sự kiện sẽ khiến hệ thống
         xoá các route ứng viên hiện tại và nhờ AI chọn lại từ đầu. Chỉ sửa tên/địa điểm thì giữ
         nguyên route.

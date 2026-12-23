@@ -54,6 +54,7 @@ type LoadState = { status: "loading" } | { status: "error" } | { status: "ready"
 export default function PriceHistoryChart({ routeId }: { routeId: string }) {
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -66,7 +67,7 @@ export default function PriceHistoryChart({ routeId }: { routeId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [routeId]);
+  }, [routeId, attempt]);
 
   const points = state.status === "ready" ? state.points : [];
 
@@ -96,10 +97,21 @@ export default function PriceHistoryChart({ routeId }: { routeId: string }) {
   }, [points]);
 
   if (state.status === "loading") {
-    return <div className="price-history price-history-placeholder subtext">Đang tải lịch sử giá…</div>;
+    return (
+      <div className="price-history" role="status" aria-label="Đang tải lịch sử giá">
+        <div className="skeleton skeleton-chart" />
+      </div>
+    );
   }
   if (state.status === "error") {
-    return <div className="price-history price-history-placeholder subtext">Không tải được lịch sử giá.</div>;
+    return (
+      <div className="price-history price-history-placeholder subtext">
+        Không tải được lịch sử giá.{" "}
+        <button className="button-link" type="button" onClick={() => setAttempt((n) => n + 1)}>
+          Thử lại
+        </button>
+      </div>
+    );
   }
   if (!geo) {
     return (
@@ -165,6 +177,10 @@ export default function PriceHistoryChart({ routeId }: { routeId: string }) {
             {dayMonth(last.checked_at)}
           </text>
 
+          <path
+            className="ph-area"
+            d={`${geo.path} L${geo.xy[geo.xy.length - 1].x.toFixed(1)},${H - PAD.bottom} L${geo.xy[0].x.toFixed(1)},${H - PAD.bottom} Z`}
+          />
           <path className="ph-line" d={geo.path} />
           {/* lowest point + latest point get markers; everything else via hover */}
           <circle className="ph-dot ph-dot-min" cx={geo.xy[geo.minIdx].x} cy={geo.xy[geo.minIdx].y} r={4} />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { formatTime } from "@/lib/dateFormat";
+import { formatDmy, formatTime, weekdayVn } from "@/lib/dateFormat";
 import { formatPrice, type MasterListRow } from "@/lib/dashboardView";
 import AddEditModal from "./AddEditModal";
 import DeleteEventButton from "./DeleteEventButton";
@@ -17,7 +17,11 @@ const AI_STATUS_LABEL: Record<string, string> = {
 function TrendIcon({ trend }: { trend: "up" | "down" | null }) {
   if (!trend) return null;
   return (
-    <span className={`trend-icon trend-${trend}`} aria-label={trend === "down" ? "giá giảm" : "giá tăng"}>
+    <span
+      className={`trend-icon trend-${trend}`}
+      role="img"
+      aria-label={trend === "down" ? "giá giảm" : "giá tăng"}
+    >
       {trend === "down" ? "↓" : "↑"}
     </span>
   );
@@ -36,11 +40,22 @@ export default function MasterListItem({ row, isSelected }: { row: MasterListRow
     function onPointerOutside(e: PointerEvent) {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setMenuOpen(false);
     }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setMenuOpen(false);
+    }
     document.addEventListener("pointerdown", onPointerOutside);
-    return () => document.removeEventListener("pointerdown", onPointerOutside);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerOutside);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [menuOpen]);
 
   const statusLabel = row.kind === "event" && row.aiStatus !== "done" ? AI_STATUS_LABEL[row.aiStatus] : null;
+
+  const flightDate = row.kind === "manual" ? row.route.flight_date : null;
+  const isBooked = row.kind === "manual" && row.route.status === "booked";
+  const time = row.departureTime ? formatTime(row.departureTime) : null;
 
   return (
     <div className="master-item-row" ref={wrapRef}>
@@ -51,6 +66,8 @@ export default function MasterListItem({ row, isSelected }: { row: MasterListRow
         href={`/?sel=${row.id}`}
         className="master-item"
         data-active={isSelected}
+        data-kind={row.kind}
+        aria-current={isSelected ? "true" : undefined}
         onClick={(e) => {
           if (!dashboard || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
           e.preventDefault();
@@ -58,26 +75,55 @@ export default function MasterListItem({ row, isSelected }: { row: MasterListRow
           dashboard.select(row.id);
         }}
       >
-        <span className="ticket-badge">{row.ticketType === "round-trip" ? "Khứ hồi" : "Một chiều"}</span>
-        <span className="master-item-codes">
-          {row.originCode} → {row.destinationCode}
-          {row.departureTime && <span className="master-item-time"> · {formatTime(row.departureTime)}</span>}
-        </span>
-        <span className="master-item-title">{row.title}</span>
-        {row.bestPrice !== null ? (
-          <span className="best-price">{formatPrice(row.bestPrice)}</span>
-        ) : statusLabel ? (
-          <span className="status status-pending master-item-status">{statusLabel}</span>
-        ) : (
-          <span className="best-price muted">-</span>
+        {row.kind === "manual" && (
+          <span className="master-item-date">
+            {flightDate ? (
+              <>
+                <span className="date-weekday">{weekdayVn(flightDate)}</span>
+                <span className="date-day">{formatDmy(flightDate).slice(0, 5)}</span>
+              </>
+            ) : (
+              <span className="date-day">+{row.route.target_date_offset_days}d</span>
+            )}
+          </span>
         )}
-        <TrendIcon trend={row.trend} />
+        <span className="master-item-main">
+          <span className="master-item-title">
+            {row.kind === "event" ? row.title : (time ?? "Chưa có chuyến")}
+          </span>
+          {row.kind === "event" ? (
+            <span className="master-item-sub">
+              {row.originCode} → {row.destinationCode}
+              {time && ` · ${time}`}
+            </span>
+          ) : (
+            row.airline && <span className="master-item-sub">{row.airline}</span>
+          )}
+          {(isBooked || row.isCheapest || row.ticketType === "round-trip") && (
+            <span className="master-item-badges">
+              {isBooked && <span className="badge badge-booked">✓ Đã đặt</span>}
+              {row.isCheapest && <span className="badge">Rẻ nhất</span>}
+              {row.ticketType === "round-trip" && <span className="badge badge-plain">Khứ hồi</span>}
+            </span>
+          )}
+        </span>
+        <span className="master-item-price">
+          {row.bestPrice !== null ? (
+            <span className="best-price">{formatPrice(row.bestPrice)}</span>
+          ) : statusLabel ? (
+            <span className="status status-pending">{statusLabel}</span>
+          ) : (
+            <span className="best-price muted">Chưa có giá</span>
+          )}
+          <TrendIcon trend={row.trend} />
+        </span>
       </a>
 
       <button
         type="button"
         className="kebab-trigger"
-        aria-label="Tuỳ chọn"
+        aria-label={`Tuỳ chọn cho ${row.title}`}
+        aria-expanded={menuOpen}
         data-open={menuOpen}
         onClick={(e) => {
           e.preventDefault();

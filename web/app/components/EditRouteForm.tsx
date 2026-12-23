@@ -70,6 +70,8 @@ export default function EditRouteForm({ route, onSuccess }: { route: RouteDoc; o
         router.push("/");
         router.refresh();
       }
+    } catch {
+      setError("Không kết nối được máy chủ, thử lại sau.");
     } finally {
       setSubmitting(false);
     }
@@ -105,11 +107,11 @@ export default function EditRouteForm({ route, onSuccess }: { route: RouteDoc; o
       ) : (
         <>
           <label>
-            Điểm đi (mã IATA, VD: HAN)
+            Điểm đi (tên thành phố hoặc mã sân bay)
             <input value={origin} onChange={(e) => setOrigin(e.target.value)} required />
           </label>
           <label>
-            Điểm đến (mã IATA, VD: SGN)
+            Điểm đến (tên thành phố hoặc mã sân bay)
             <input value={destination} onChange={(e) => setDestination(e.target.value)} required />
           </label>
           {isLegacyOffset ? (
@@ -156,8 +158,8 @@ export default function EditRouteForm({ route, onSuccess }: { route: RouteDoc; o
           )}
         </>
       )}
-      {error && <p className="error">{error}</p>}
-      <button type="submit" disabled={submitting}>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button type="submit" disabled={submitting} aria-busy={submitting}>
         {submitting ? "Đang lưu..." : "Lưu thay đổi"}
       </button>
     </form>

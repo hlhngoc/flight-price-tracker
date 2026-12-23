@@ -12,9 +12,9 @@ export default async function LoginPage({
         <form className="stack" action="/api/login" method="post">
           <label>
             Mật khẩu
-            <input type="password" name="password" required autoFocus />
+            <input type="password" name="password" autoComplete="current-password" required autoFocus />
           </label>
-          {error && <p className="error">Sai mật khẩu.</p>}
+          {error && <p className="error" role="alert">Sai mật khẩu.</p>}
           <button type="submit">Đăng nhập</button>
         </form>
       </div>

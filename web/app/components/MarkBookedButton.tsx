@@ -58,7 +58,6 @@ export default function MarkBookedButton({ route }: { route: RouteDoc }) {
   return (
     <>
       <button
-        className="button-secondary"
         type="button"
         onClick={() => {
           setKept(new Set());

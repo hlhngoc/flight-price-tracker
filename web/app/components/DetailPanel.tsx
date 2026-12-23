@@ -1,4 +1,5 @@
 import { cheapestRouteInfo, flightDateLabel, tripLengthDays, type SelectedDetail } from "@/lib/dashboardView";
+import { cityNameForCode } from "@/lib/airports";
 import DetailHeader from "./DetailHeader";
 import RouteDetailBlock from "./RouteDetailBlock";
 
@@ -19,7 +20,7 @@ export default function DetailPanel({ detail }: { detail: SelectedDetail }) {
     return (
       <div className="detail-fade" key={route.id}>
         <DetailHeader
-          title={`${route.origin} → ${route.destination}`}
+          title={`${cityNameForCode(route.origin) ?? route.origin} → ${cityNameForCode(route.destination) ?? route.destination}`}
           titleVariant="route-codes"
           ticketType={isRoundTrip ? "round-trip" : "one-way"}
           flightDateLabel={flightDateLabel(route)}

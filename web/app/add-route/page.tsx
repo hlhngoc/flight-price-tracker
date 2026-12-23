@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useToast } from "@/app/components/ToastProvider";
 import TimeWindowPicker from "@/app/components/TimeWindowPicker";
 
 const DEFAULT_RANGE_DAYS = 4;
 
 export default function AddRoutePage() {
   const router = useRouter();
+  const { showToast } = useToast();
   const [origin, setOrigin] = useState("");
   const [destination, setDestination] = useState("");
   const [targetDate, setTargetDate] = useState("");
@@ -65,32 +67,35 @@ export default function AddRoutePage() {
         setError(data.error ?? "Có lỗi xảy ra.");
         return;
       }
+      showToast("Đã thêm chặng bay");
       router.push("/");
       router.refresh();
+    } catch {
+      setError("Không kết nối được máy chủ, thử lại sau.");
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <main>
+    <main className="form-page">
       <Link className="back-link" href="/">
-        ← Dashboard
+        ← Danh sách
       </Link>
-      <h1>Thêm route thủ công</h1>
-      <p style={{ color: "var(--muted)", fontSize: 13 }}>
-        Route dài hạn, không gắn sự kiện — chọn ngày dự kiến bay, hệ thống sẽ tự tạo route theo dõi
-        giá cho từng ngày trong khoảng trước/sau ngày đó (mặc định 4 ngày mỗi bên).
+      <h1>Thêm chặng bay</h1>
+      <p className="page-intro">
+        Chọn ngày dự kiến bay. Hệ thống theo dõi giá cho từng ngày trong khoảng trước và sau ngày đó
+        (mặc định 4 ngày mỗi bên).
       </p>
 
       <form className="stack" onSubmit={onSubmit}>
         <label>
-          Điểm đi (mã IATA, VD: HAN)
-          <input value={origin} onChange={(e) => setOrigin(e.target.value)} required />
+          Điểm đi (tên thành phố hoặc mã sân bay)
+          <input placeholder="Hà Nội hoặc HAN" value={origin} onChange={(e) => setOrigin(e.target.value)} required />
         </label>
         <label>
-          Điểm đến (mã IATA, VD: SGN)
-          <input value={destination} onChange={(e) => setDestination(e.target.value)} required />
+          Điểm đến (tên thành phố hoặc mã sân bay)
+          <input placeholder="Cần Thơ hoặc VCA" value={destination} onChange={(e) => setDestination(e.target.value)} required />
         </label>
         <label>
           Ngày dự kiến bay
@@ -108,13 +113,13 @@ export default function AddRoutePage() {
         </label>
         {isRoundTrip && (
           <label>
-            Ngày về (áp dụng chung cho cả loạt route trong khoảng track)
+            Ngày về (áp dụng chung cho mọi ngày trong khoảng)
             <input type="date" value={returnDate} onChange={(e) => setReturnDate(e.target.value)} required />
           </label>
         )}
-        <div style={{ display: "flex", gap: 12 }}>
-          <label style={{ flex: 1 }}>
-            Track trước (ngày)
+        <div className="field-row">
+          <label>
+            Theo dõi thêm trước (ngày)
             <input
               type="number"
               min={0}
@@ -124,8 +129,8 @@ export default function AddRoutePage() {
               required
             />
           </label>
-          <label style={{ flex: 1 }}>
-            Track sau (ngày)
+          <label>
+            Theo dõi thêm sau (ngày)
             <input
               type="number"
               min={0}
@@ -140,9 +145,9 @@ export default function AddRoutePage() {
           Khung giờ mong muốn (tùy chọn)
           <TimeWindowPicker value={timeWindow} onChange={setTimeWindow} />
         </label>
-        {error && <p className="error">{error}</p>}
-        <button type="submit" disabled={submitting}>
-          {submitting ? "Đang thêm..." : "Thêm route"}
+        {error && <p className="error" role="alert">{error}</p>}
+        <button type="submit" disabled={submitting} aria-busy={submitting}>
+          {submitting ? "Đang thêm..." : "Bắt đầu theo dõi"}
         </button>
       </form>
     </main>

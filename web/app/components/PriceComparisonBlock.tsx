@@ -1,4 +1,5 @@
 import { formatPrice } from "@/lib/dashboardView";
+import { formatVnDateTime } from "@/lib/dateFormat";
 import type { PriceRecord } from "@/lib/types";
 
 // Round-trip PriceRecord.price is always the combined total (see
@@ -19,7 +20,12 @@ export default function PriceComparisonBlock({
   isRoundTrip: boolean;
 }) {
   if (prices.length === 0) {
-    return <p className="subtext">Chưa có dữ liệu giá.</p>;
+    return (
+      <div className="price-comparison-block price-empty">
+        <strong>Chưa có giá</strong>
+        <span className="subtext">Giá sẽ hiện sau lần kiểm tra tới (2 lần mỗi ngày).</span>
+      </div>
+    );
   }
   const [first, second] = prices;
   const warnSecond = !!second && second.price > first.price * 1.3;
@@ -30,13 +36,13 @@ export default function PriceComparisonBlock({
       {isRoundTrip && <div className="subtext price-source-label">{sourceLabel ?? "Tổng giá khứ hồi"}</div>}
       <div className="price-row primary">
         <span className="price-row-left">
-          <span className="price-row-label">1st</span>
+          <span className="price-row-label">Rẻ nhất</span>
           <span className="price-row-airline">{first.airline ?? "?"}</span>
         </span>
         <span className="price-row-price">
           {formatPrice(first.price)}
           {trend && (
-            <span className={`trend-icon trend-${trend}`} aria-label={trend === "down" ? "giá giảm" : "giá tăng"}>
+            <span className={`trend-icon trend-${trend}`} role="img" aria-label={trend === "down" ? "giá giảm" : "giá tăng"}>
               {trend === "down" ? "↓" : "↑"}
             </span>
           )}
@@ -47,20 +53,19 @@ export default function PriceComparisonBlock({
           <div className="price-row-sep" />
           <div className="price-row">
             <span className="price-row-left">
-              <span className="price-row-label">2nd</span>
+              <span className="price-row-label">Kế tiếp</span>
               <span className="price-row-airline">{second.airline ?? "?"}</span>
             </span>
             <span className="price-row-price">
               {formatPrice(second.price)}
               {warnSecond && (
-                <span className="price-warning-icon" title="Cao hơn hơn 30% so với lựa chọn rẻ nhất">
-                  ⚠
-                </span>
+                <span className="price-warning">hơn 30%</span>
               )}
             </span>
           </div>
         </>
       )}
+      <div className="subtext price-updated">Kiểm tra lúc {formatVnDateTime(first.checked_at)}</div>
     </div>
   );
 }

@@ -18,9 +18,9 @@ export default async function EditRoutePage({ params }: { params: Promise<{ id: 
   // reduced round-trip-only form for them instead.
 
   return (
-    <main>
+    <main className="form-page">
       <Link className="back-link" href="/">
-        ← Dashboard
+        ← Danh sách
       </Link>
       <h1>Sửa route</h1>
       <EditRouteForm route={route} />

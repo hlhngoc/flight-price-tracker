@@ -36,7 +36,7 @@ export default function DetailHeader({
       </div>
 
       <div className="detail-meta">
-        {flightDateLabel && <span>Ngày bay dự kiến: {flightDateLabel}</span>}
+        {flightDateLabel && <span>Bay {flightDateLabel}</span>}
         {ticketType === "round-trip" && tripLengthDays !== null && <span>{tripLengthDays} ngày</span>}
         {aiStatusLabel && <span className="status status-pending">{aiStatusLabel}</span>}
       </div>
