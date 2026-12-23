@@ -31,6 +31,7 @@ Two of the queries in `flight_tracker/db.py` (get_last_price, get_price_history_
 ## 4. SerpApi + Gemini keys
 
 - SerpApi (Google Flights data): sign up at [serpapi.com](https://serpapi.com/manage-api-key), free tier is 250 searches/month. The cron job spreads what is left evenly until the renewal date (see `flight_tracker/serpapi_client.py`).
+- Ignav (optional, first fallback before SerpApi): sign up at [ignav.com](https://ignav.com/signup). 1,000 free requests, one-time, no card. Each route uses at most about one a day.
 - Gemini (AI reasoning layer): go to [aistudio.google.com/apikey](https://aistudio.google.com/apikey), sign in with a Google account, click **Create API key**. Free tier, no credit card required.
 
 ## 5. GitHub Actions (the cron job)
@@ -40,6 +41,7 @@ In your repo: **Settings → Secrets and variables → Actions**, add these **se
 | Name | Value |
 |---|---|
 | `SERPAPI_KEY` | from step 4 — still needed as the fallback provider, see below |
+| `IGNAV_API_KEY` | from step 4 — optional |
 | `GEMINI_API_KEY` | from step 4 |
 | `SMTP_HOST` | e.g. `smtp.gmail.com` |
 | `SMTP_PORT` | e.g. `587` |

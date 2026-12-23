@@ -28,6 +28,9 @@ from . import config, db, email_sender, flight_provider, pricing, serpapi_client
 RETRY_MIN_DISTINCT_AIRLINES = 2
 RETRY_DELAY_SECONDS = 5
 NEW_ROUTE_DAYS = 1
+# Routes priced more recently than this don't spend Ignav/SerpApi quota. With
+# 2 runs a day (which GitHub may delay by hours) that means about once a day.
+QUOTA_INTERVAL_HOURS = 16
 
 # Round-trip cost-reduction flow (see _check_round_trip): airlines generally
 # don't offer bundled round-trip discounts across two *different* carriers
@@ -115,6 +118,14 @@ def _last_checked_at(route) -> str:
     """Timestamp of the newest stored price; "" (sorts first) if none."""
     latest = db.get_latest_price(route["id"])
     return latest["checked_at"] if latest else ""
+
+
+def _one_way_searches(route) -> set[tuple[str, str, date]]:
+    searches = {(route["origin"], route["destination"], _target_date(route))}
+    return_date = _return_date(route)
+    if return_date is not None:
+        searches.add((route["destination"], route["origin"], return_date))
+    return searches
 
 
 def _is_new_route(route) -> bool:
@@ -460,19 +471,31 @@ def run(route_ids: list[str] | None = None) -> None:
         print("No active ('tracking') routes to check.")
         return
 
-    # Manual routes have no event to expire them, so past ones stay
-    # 'tracking'. No provider can price a departed flight — skip them.
+    # Manual routes have no event to expire them, so retire departed ones
+    # here: nothing can price them any more. The dashboard hides expired
+    # routes; their price history is kept.
     today = timeutils.vn_today()
-    upcoming = [r for r in routes if _target_date(r) >= today]
-    if len(upcoming) < len(routes):
-        print(f"Skipping {len(routes) - len(upcoming)} route(s) whose flight date has passed.")
-    routes = upcoming
+    departed = [r for r in routes if _target_date(r) < today]
+    for r in departed:
+        db.set_route_status(r["id"], "expired")
+    if departed:
+        print(f"Expired {len(departed)} route(s) whose flight date has passed.")
+    routes = [r for r in routes if _target_date(r) >= today]
     # When quota is short, routes with the oldest price go first, so everyone
     # gets a turn over successive runs. Shuffled first to break ties.
     random.shuffle(routes)
-    routes.sort(key=_last_checked_at)
+    checked_at = {r["id"]: _last_checked_at(r) for r in routes}
+    routes.sort(key=lambda r: checked_at[r["id"]])
+    recent, due = set(), set()
+    for r in routes:
+        last = checked_at[r["id"]]
+        is_recent = bool(last) and _days_since(last) * 24 < QUOTA_INTERVAL_HOURS
+        (recent if is_recent else due).update(_one_way_searches(r))
+    flight_provider.skip_quota_for(recent - due)
     for route in routes:
         try:
             check_route(route)
+        except flight_provider.RecentlyPricedError as exc:
+            print(f"[route {route['id']}] skipped: {exc}")
         except Exception as exc:  # one route failing shouldn't block the rest
             print(f"[route {route['id']}] ERROR: {exc}")

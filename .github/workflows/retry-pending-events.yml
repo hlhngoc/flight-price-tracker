@@ -23,6 +23,7 @@ jobs:
 
       - name: Retry AI slot generation for events stuck pending
         env:
+          IGNAV_API_KEY: ${{ secrets.IGNAV_API_KEY }}
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}

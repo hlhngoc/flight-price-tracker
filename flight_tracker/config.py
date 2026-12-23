@@ -41,6 +41,11 @@ def serpapi_key() -> str:
     return _require("SERPAPI_KEY")
 
 
+def ignav_api_key() -> str | None:
+    """Optional: without it, the Ignav fallback is simply skipped."""
+    return (os.environ.get("IGNAV_API_KEY") or "").strip() or None
+
+
 FLIGHT_PROVIDERS = ("fast_flights", "serpapi")
 
 

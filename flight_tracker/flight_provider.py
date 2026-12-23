@@ -8,8 +8,13 @@ in two cases:
   - round-trip searches: fast_flights_client has no return-leg resolution
     (see its module docstring), so these always go to SerpApi.
   - any search where fast-flights raises (site structure changed, blocked,
-    network error, etc.) even after one free retry — logged clearly, then
-    sent to SerpApi, within the run budget enforced by serpapi_client.
+    network error, etc.) even after one free retry, and Ignav can't answer
+    either (no IGNAV_API_KEY, quota used up, error) — within the run budget
+    enforced by serpapi_client.
+
+So a one-way search tries fast-flights, then Ignav, then SerpApi. The last
+two have limited free quotas and are used at most once a day per route (see
+skip_quota_for).
 
 Results are memoized for the lifetime of the process (one cron run), so
 routes sharing a leg — e.g. a +/-4 day batch with one fixed return date —
@@ -24,7 +29,7 @@ import time
 from datetime import date
 from typing import Optional
 
-from . import config, fast_flights_client, serpapi_client
+from . import config, fast_flights_client, ignav_client, serpapi_client
 # Re-exported for route_tracking.py — these are provider-agnostic /
 # SerpApi-only and don't need a dispatch layer of their own.
 from .serpapi_client import FlightOption, cheapest_distinct_airlines, fetch_return_leg  # noqa: F401
@@ -40,10 +45,39 @@ FAST_FLIGHTS_MAX_CONSECUTIVE_FAILURES = 3
 
 _SearchKey = tuple[str, str, date, Optional[date]]
 _results: dict[_SearchKey, list[FlightOption]] = {}
-# Keys answered by SerpApi. It serves identical queries from its own cache for
-# an hour, so re-asking can't return anything new.
-_from_serpapi: set[_SearchKey] = set()
+# Keys answered by Ignav or SerpApi. Both serve identical queries from their
+# own cache for a while, so re-asking can't return anything new.
+_from_api: set[_SearchKey] = set()
 _consecutive_failures = 0
+# Searches that must not spend quota in this run. See skip_quota_for.
+_quota_exempt: set[_SearchKey] = set()
+
+
+class RecentlyPricedError(RuntimeError):
+    """The free source failed, and this search already has a recent price."""
+
+
+def skip_quota_for(searches: set[tuple[str, str, date]]) -> None:
+    """Declares one-way searches priced recently enough that, if fast-flights
+    fails, they should wait for a later run rather than spend quota.
+    """
+    _quota_exempt.clear()
+    _quota_exempt.update((o, d, day, None) for o, d, day in searches)
+
+
+def _search_with_quota(origin: str, destination: str, flight_date: date) -> list[FlightOption]:
+    """One-way fallback chain once fast-flights has failed."""
+    key = (origin, destination, flight_date, None)
+    if key in _quota_exempt:
+        raise RecentlyPricedError(f"{origin}->{destination} on {flight_date} already has a recent price")
+    if ignav_client.is_available():
+        try:
+            options = ignav_client.search_flights(origin, destination, flight_date)
+            _from_api.add(key)
+            return options
+        except ignav_client.IgnavError as exc:
+            print(f"[flight_provider] {exc}. Falling back to SerpApi.")
+    return _search_serpapi(origin, destination, flight_date, None)
 
 
 def _search_fast_flights(origin: str, destination: str, flight_date: date) -> list[FlightOption]:
@@ -73,7 +107,7 @@ def _search_fast_flights(origin: str, destination: str, flight_date: date) -> li
 def can_refresh(origin: str, destination: str, flight_date: date,
                 return_date: Optional[date] = None) -> bool:
     """False when repeating this search can't yield anything new."""
-    return (origin, destination, flight_date, return_date) not in _from_serpapi
+    return (origin, destination, flight_date, return_date) not in _from_api
 
 
 def refresh_flights(origin: str, destination: str, flight_date: date) -> list[FlightOption]:
@@ -102,7 +136,7 @@ def search_flights(origin: str, destination: str, flight_date: date,
 def _search_serpapi(origin: str, destination: str, flight_date: date,
                      return_date: Optional[date]) -> list[FlightOption]:
     options = serpapi_client.search_flights(origin, destination, flight_date, return_date)
-    _from_serpapi.add((origin, destination, flight_date, return_date))
+    _from_api.add((origin, destination, flight_date, return_date))
     return options
 
 
@@ -122,5 +156,5 @@ def _search_uncached(origin: str, destination: str, flight_date: date,
         return _search_fast_flights(origin, destination, flight_date)
     except fast_flights_client.FastFlightsError as exc:
         print(f"[flight_provider] fast-flights failed for {origin}->{destination} on {flight_date}: "
-              f"{exc}. Falling back to SerpApi for this run.")
-        return _search_serpapi(origin, destination, flight_date, return_date)
+              f"{exc}. Trying the quota-limited sources.")
+        return _search_with_quota(origin, destination, flight_date)
