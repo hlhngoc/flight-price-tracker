@@ -471,6 +471,9 @@ def run(route_ids: list[str] | None = None) -> None:
     # gets a turn over successive runs. Shuffled first to break ties.
     random.shuffle(routes)
     routes.sort(key=_last_checked_at)
+    flight_provider.group_routes([
+        (r["origin"], r["destination"], _target_date(r)) for r in routes if _return_date(r) is None
+    ])
     for route in routes:
         try:
             check_route(route)

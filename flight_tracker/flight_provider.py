@@ -44,6 +44,27 @@ _results: dict[_SearchKey, list[FlightOption]] = {}
 # an hour, so re-asking can't return anything new.
 _from_serpapi: set[_SearchKey] = set()
 _consecutive_failures = 0
+# One-way searches that can share a paid SerpApi search: each key maps to the
+# list of keys (itself included) in its group. See group_routes.
+_groups: dict[_SearchKey, list[_SearchKey]] = {}
+
+
+def group_routes(searches: list[tuple[str, str, date]]) -> None:
+    """Declares the one-way searches this run will need, so that if one has
+    to go to SerpApi, others leaving from the same airport (or else arriving
+    at the same one) on the same day are answered by that same search. E.g.
+    HAN->SGN and HAN->VCA on one date cost 1 search instead of 2.
+    """
+    _groups.clear()
+    keys = [(o, d, day, None) for o, d, day in dict.fromkeys(searches)]
+    for side in (0, 1):  # shared origin first, then shared destination
+        buckets: dict[tuple, list[_SearchKey]] = {}
+        for key in keys:
+            if key not in _groups:
+                buckets.setdefault((key[side], key[2]), []).append(key)
+        for members in buckets.values():
+            if len(members) > 1:
+                _groups.update((key, members) for key in members)
 
 
 def _search_fast_flights(origin: str, destination: str, flight_date: date) -> list[FlightOption]:
@@ -101,8 +122,24 @@ def search_flights(origin: str, destination: str, flight_date: date,
 
 def _search_serpapi(origin: str, destination: str, flight_date: date,
                      return_date: Optional[date]) -> list[FlightOption]:
+    key = (origin, destination, flight_date, return_date)
+    pending = [k for k in _groups.get(key, []) if k not in _results]
+    if len(pending) > 1:
+        found = serpapi_client.search_flights(
+            ",".join(sorted({k[0] for k in pending})), ",".join(sorted({k[1] for k in pending})), flight_date,
+        )
+        for k in pending:
+            options = [o for o in found if (o.origin, o.destination) == k[:2]]
+            # A route missing from a shared list may just have been crowded
+            # out: leave it unanswered so it gets its own search.
+            if options:
+                _results[k] = options
+                _from_serpapi.add(k)
+        if key in _results:
+            return _results[key]
+
     options = serpapi_client.search_flights(origin, destination, flight_date, return_date)
-    _from_serpapi.add((origin, destination, flight_date, return_date))
+    _from_serpapi.add(key)
     return options
 
 
