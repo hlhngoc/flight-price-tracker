@@ -91,13 +91,13 @@ def gemini_api_key() -> str:
 
 
 def gemini_model() -> str:
-    return os.environ.get("GEMINI_MODEL", "gemini-3.6-flash")
+    return os.environ.get("GEMINI_MODEL") or "gemini-3.6-flash"
 
 
 def smtp_config() -> dict:
     return {
         "host": _require("SMTP_HOST"),
-        "port": int(os.environ.get("SMTP_PORT", "587")),
+        "port": int(os.environ.get("SMTP_PORT") or "587"),
         "user": _require("SMTP_USER"),
         "password": _require("SMTP_PASSWORD"),
         "from_addr": os.environ.get("EMAIL_FROM") or os.environ.get("SMTP_USER"),

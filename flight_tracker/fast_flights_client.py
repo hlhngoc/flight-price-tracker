@@ -74,6 +74,11 @@ def _parse_page(html: str):
             raise FlightsNotFound("no flights found; received error")
         payload = json.loads(data)
         entries = [entry for bucket in payload[2:4] for entry in ((bucket or [None])[0] or [])]
+        if not entries:
+            # Normal page, zero flights. Seen from GitHub runners alongside
+            # "Verifying..." pages for routes that do have flights, so it
+            # can't be trusted to mean "nothing flies that day".
+            raise FastFlightsError("page loaded but its flight list is empty")
         # entry[1][0] is [None, price], or empty when there is no price.
         priced = [e for e in entries if len(e[1][0] or []) > 1 and e[1][0][1] is not None]
         if len(priced) < len(entries):
@@ -139,9 +144,9 @@ def search_flights(origin: str, destination: str, flight_date: date,
     Raises FastFlightsError on any scrape failure (site structure changed,
     blocked, network error, etc.) rather than returning a misleadingly
     empty/wrong result — callers should catch this and fall back to
-    SerpApi. Returns an empty list (not an error) when the query is valid
-    but Google genuinely has nothing for that date, same convention as
-    serpapi_client.search_flights.
+    SerpApi. A page with no flights at all counts as a failure too (see
+    _parse_page). Returns an empty list only when Google explicitly reports
+    no flights, or lists flights but none with a price.
     """
     if return_date is not None:
         raise FastFlightsRoundTripUnsupported(

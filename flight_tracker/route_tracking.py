@@ -111,6 +111,12 @@ def _cheapest_per_check(history_rows: list[dict]) -> list[int]:
     return list(cheapest_by_checked_at.values())
 
 
+def _last_checked_at(route) -> str:
+    """Timestamp of the newest stored price; "" (sorts first) if none."""
+    latest = db.get_latest_price(route["id"])
+    return latest["checked_at"] if latest else ""
+
+
 def _is_new_route(route) -> bool:
     created_at = route.get("created_at")
     return bool(created_at) and _days_since(created_at) < NEW_ROUTE_DAYS
@@ -461,9 +467,10 @@ def run(route_ids: list[str] | None = None) -> None:
     if len(upcoming) < len(routes):
         print(f"Skipping {len(routes) - len(upcoming)} route(s) whose flight date has passed.")
     routes = upcoming
-    # When quota is short, vary who gets it rather than always starving the
-    # same routes at the end of the list.
+    # When quota is short, routes with the oldest price go first, so everyone
+    # gets a turn over successive runs. Shuffled first to break ties.
     random.shuffle(routes)
+    routes.sort(key=_last_checked_at)
     for route in routes:
         try:
             check_route(route)
